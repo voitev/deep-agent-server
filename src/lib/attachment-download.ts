@@ -236,6 +236,16 @@ async function readBodyWithLimit(
   return Buffer.concat(chunks, total);
 }
 
+/**
+ * Optional shared secret for the chat app's `/api/files` route. It is only sent
+ * to allowlisted origins, because the request URL is resolved against the
+ * allowlist before `downloadAttachment` is called.
+ */
+function getServiceTokenHeader(): Record<string, string> {
+  const token = process.env.AGENT_FILE_SERVICE_TOKEN?.trim();
+  return token ? { "x-agent-service-token": token } : {};
+}
+
 export async function downloadAttachment(
   url: URL,
   options: DownloadAttachmentOptions,
@@ -247,6 +257,7 @@ export async function downloadAttachment(
       signal: AbortSignal.timeout(options.timeoutMs),
       headers: {
         Accept: options.accept,
+        ...getServiceTokenHeader(),
       },
     });
   } catch (error) {

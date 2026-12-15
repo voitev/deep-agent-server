@@ -140,6 +140,7 @@ describe("downloadAttachment", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
     fetchMock.mockReset();
   });
 
@@ -299,5 +300,51 @@ describe("downloadAttachment", () => {
         }),
       ),
     ).rejects.toMatchObject({ code: "UNSUPPORTED_CONTENT_TYPE" });
+  });
+
+  it("sends the service token header when AGENT_FILE_SERVICE_TOKEN is set", async () => {
+    vi.stubEnv("AGENT_FILE_SERVICE_TOKEN", "shared-secret");
+    fetchMock.mockResolvedValue(
+      new Response(Buffer.from([1]), {
+        status: 200,
+        headers: { "content-type": "text/plain" },
+      }),
+    );
+
+    await downloadAttachment(
+      new URL(`${ALLOWED_ORIGIN}/api/files/${UUID}`),
+      options(),
+    );
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.any(URL),
+      expect.objectContaining({
+        headers: expect.objectContaining({
+          Accept: "audio/webm",
+          "x-agent-service-token": "shared-secret",
+        }),
+      }),
+    );
+  });
+
+  it("omits the service token header when AGENT_FILE_SERVICE_TOKEN is unset", async () => {
+    vi.stubEnv("AGENT_FILE_SERVICE_TOKEN", "");
+    fetchMock.mockResolvedValue(
+      new Response(Buffer.from([1]), {
+        status: 200,
+        headers: { "content-type": "text/plain" },
+      }),
+    );
+
+    await downloadAttachment(
+      new URL(`${ALLOWED_ORIGIN}/api/files/${UUID}`),
+      options(),
+    );
+
+    const headers = fetchMock.mock.calls[0]?.[1]?.headers as Record<
+      string,
+      string
+    >;
+    expect(headers).toEqual({ Accept: "audio/webm" });
   });
 });

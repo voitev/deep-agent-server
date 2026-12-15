@@ -36,7 +36,10 @@ All attachment tools share the same security rules: only origins listed in
 `FETCH_FILE_ALLOWED_ORIGINS` and paths `/api/files/<uuid>` are allowed;
 downloads use `redirect: "error"`, size/time limits and format validation
 (magic bytes, or strict UTF-8 for text); expected failures are returned as
-tool results so the graph can continue.
+tool results so the graph can continue. When `AGENT_FILE_SERVICE_TOKEN` is set,
+downloads also send the `x-agent-service-token` header so the chat app can
+serve files without a user session (the header only goes to allowlisted
+origins).
 
 > **Duplicated code:** the `fetch_image` chain (`src/tools/fetch_image*`,
 > `src/tools/ports.ts`, `src/tools/attachment-reader.ts`,
@@ -71,6 +74,7 @@ cp .env.example .env
 # set OPENROUTER_API_KEY
 # set FETCH_FILE_ALLOWED_ORIGINS for attachments
 # set VISION_MODEL for images and AUDIO_TRANSCRIPTION_MODEL for audio
+# set AGENT_FILE_SERVICE_TOKEN to the same value as in apps/web/.env.local
 ```
 
 ## Commands
