@@ -77,6 +77,11 @@ cp .env.example .env
 # set AGENT_FILE_SERVICE_TOKEN to the same value as in apps/web/.env.local
 ```
 
+The browser calls this server directly, so `langgraph.json`
+(`http.cors.allow_origins`) must list the chat UI origin. The default
+includes `http://localhost:3000` and `http://127.0.0.1:3000`; add any
+other host or port you use and restart `npm run dev`.
+
 ## Commands
 
 ```bash
