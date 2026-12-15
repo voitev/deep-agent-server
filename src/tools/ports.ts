@@ -56,7 +56,7 @@ export interface AttachmentReader {
  */
 export type VisionModelFactory = () => BaseChatModel;
 
-export type AudioFormat = "webm" | "ogg" | "m4a";
+export type AudioFormat = "webm" | "ogg" | "m4a" | "mp3" | "wav";
 
 export type TranscriptionErrorCode =
   | "CONFIG_ERROR"

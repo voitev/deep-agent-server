@@ -20,11 +20,18 @@ const SUPPORTED_MIME_TYPES = [
   "image/jpeg",
   "image/png",
   "image/webp",
+  "image/gif",
+  "image/avif",
   "audio/webm",
   "audio/ogg",
   "audio/mp4",
+  "audio/mpeg",
+  "audio/wav",
   "application/pdf",
   "text/plain",
+  "text/markdown",
+  "text/csv",
+  "application/json",
 ] as const;
 
 export const ChatAttachmentKindSchema = z.enum([

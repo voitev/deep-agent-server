@@ -7,6 +7,8 @@ export const AUDIO_FORMATS = {
   "audio/webm": "webm",
   "audio/ogg": "ogg",
   "audio/mp4": "m4a",
+  "audio/mpeg": "mp3",
+  "audio/wav": "wav",
 } as const;
 
 export type AudioMimeType = keyof typeof AUDIO_FORMATS;
@@ -48,7 +50,41 @@ export function detectAudioFormat(buffer: Buffer): AudioFormat | null {
     return "m4a";
   }
 
+  if (
+    buffer.length >= 12 &&
+    buffer.toString("ascii", 0, 4) === "RIFF" &&
+    buffer.toString("ascii", 8, 12) === "WAVE"
+  ) {
+    return "wav";
+  }
+
+  if (isMp3Header(buffer)) {
+    return "mp3";
+  }
+
   return null;
+}
+
+/**
+ * MP3 detection: an ID3v2 tag, or an MPEG audio frame header. The frame sync
+ * alone is too weak, so the version, layer, and bitrate fields are checked too.
+ */
+function isMp3Header(buffer: Buffer): boolean {
+  if (buffer.length >= 10 && buffer.toString("ascii", 0, 3) === "ID3") {
+    return true;
+  }
+
+  if (buffer.length < 4 || buffer[0] !== 0xff || (buffer[1] & 0xe0) !== 0xe0) {
+    return false;
+  }
+
+  const version = (buffer[1] >> 3) & 0x03;
+  const layer = (buffer[1] >> 1) & 0x03;
+  const bitrate = (buffer[2] >> 4) & 0x0f;
+
+  return (
+    version !== 0x01 && layer !== 0x00 && bitrate !== 0x00 && bitrate !== 0x0f
+  );
 }
 
 /**

@@ -20,11 +20,14 @@ The paired chat UI is `voitev/deep-agents-ui`. It may append a
 `[[CHAT_ATTACHMENTS]]` reference to the human message.
 The agent exposes:
 
-- `fetch_image` for `kind: "image"` attachments (vision model);
-- `fetch_audio` for `kind: "audio"` attachments (OpenRouter transcription);
+- `fetch_image` for `kind: "image"` attachments (vision model; JPEG, PNG, WebP,
+  GIF and AVIF input — GIF/AVIF are converted to JPEG before inference);
+- `fetch_audio` for `kind: "audio"` attachments (OpenRouter transcription;
+  WebM, OGG, MP4/M4A, MP3 and WAV);
 - `fetch_pdf` for `kind: "pdf"` attachments (text extraction with Unpdf,
   page-range confirmation for large documents);
-- `fetch_text` for `kind: "text"` attachments (strict UTF-8, truncation marker).
+- `fetch_text` for `kind: "text"` attachments (`.txt`, `.md`, `.csv`, `.json`;
+  strict UTF-8, truncation marker).
 
 All attachment tools share the same security rules: only origins listed in
 `FETCH_FILE_ALLOWED_ORIGINS` and paths `/api/files/<uuid>` are allowed;

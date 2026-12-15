@@ -1,6 +1,42 @@
 export type TextDecodeErrorCode = "INVALID_ENCODING" | "BINARY_CONTENT";
 
 /**
+ * MIME types that `fetch_text` accepts. Text-like files share one tool: the
+ * bytes are always decoded as strict UTF-8, so the type only labels the file.
+ */
+export type TextMimeType =
+  | "text/plain"
+  | "text/markdown"
+  | "text/csv"
+  | "application/json";
+
+export const TEXT_MIME_TYPES: readonly TextMimeType[] = [
+  "text/plain",
+  "text/markdown",
+  "text/csv",
+  "application/json",
+];
+
+const TEXT_MIME_ALIASES: Record<string, TextMimeType> = {
+  "text/x-markdown": "text/markdown",
+  "text/x-csv": "text/csv",
+  "application/x-json": "application/json",
+};
+
+/**
+ * Normalizes an HTTP Content-Type to a supported text MIME type, or null when
+ * the response is not a text-like file.
+ */
+export function normalizeTextMimeType(contentType: string): TextMimeType | null {
+  const base = contentType.split(";")[0]?.trim().toLowerCase() ?? "";
+  const canonical = TEXT_MIME_ALIASES[base] ?? base;
+
+  return TEXT_MIME_TYPES.includes(canonical as TextMimeType)
+    ? (canonical as TextMimeType)
+    : null;
+}
+
+/**
  * Raised when an uploaded plain-text attachment cannot be used as text.
  */
 export class TextDecodeError extends Error {

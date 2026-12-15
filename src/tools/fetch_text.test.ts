@@ -149,10 +149,83 @@ describe("createFetchTextTool", () => {
     expect(download).toHaveBeenCalledWith(
       expect.any(URL),
       expect.objectContaining({
-        accept: "text/plain",
+        accept: expect.stringContaining("text/plain"),
         maxBytes: 1024 * 1024,
       }),
     );
+  });
+
+  it("advertises every supported text-like type in the Accept header", async () => {
+    const { reader, download } = createFakeReader();
+    const tool = createTool({ reader });
+
+    await invoke(tool, { fetchUrl: TEXT_ATTACHMENT.fetchUrl });
+
+    const options = download.mock.calls[0]?.[1] as DownloadOptions;
+    expect(options.accept.split(",")).toEqual(
+      expect.arrayContaining([
+        "text/plain",
+        "text/markdown",
+        "text/csv",
+        "application/json",
+      ]),
+    );
+  });
+
+  it("reads markdown, csv, and json attachments", async () => {
+    for (const sample of [
+      { contentType: "text/markdown", mimeType: "text/markdown" },
+      { contentType: "text/csv", mimeType: "text/csv" },
+      { contentType: "application/json", mimeType: "application/json" },
+    ] as const) {
+      const { reader } = createFakeReader(sample);
+      const tool = createTool({ reader });
+
+      const result = await invoke(tool, {
+        fetchUrl: TEXT_ATTACHMENT.fetchUrl,
+      });
+
+      expect(result).toMatchObject({
+        ok: true,
+        kind: "text",
+        mimeType: sample.mimeType,
+        text: "hello",
+      });
+    }
+  });
+
+  it("normalizes browser MIME aliases", async () => {
+    for (const sample of [
+      { contentType: "text/x-markdown", mimeType: "text/markdown" },
+      { contentType: "text/x-csv; charset=utf-8", mimeType: "text/csv" },
+      { contentType: "application/x-json", mimeType: "application/json" },
+    ] as const) {
+      const { reader } = createFakeReader(sample);
+      const tool = createTool({ reader });
+
+      const result = await invoke(tool, {
+        fetchUrl: TEXT_ATTACHMENT.fetchUrl,
+      });
+
+      expect(result).toMatchObject({ ok: true, mimeType: sample.mimeType });
+    }
+  });
+
+  it("rejects a binary payload labeled as markdown", async () => {
+    const { reader } = createFakeReader({
+      contentType: "text/markdown",
+      buffer: Buffer.from("a\u0000b", "utf8"),
+    });
+    const tool = createTool({ reader });
+
+    const result = await invoke(tool, {
+      fetchUrl: TEXT_ATTACHMENT.fetchUrl,
+    });
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: "INVALID_ENCODING" },
+    });
   });
 
   it("reads text by fetchUrl without a reference block", async () => {

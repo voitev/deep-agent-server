@@ -86,8 +86,14 @@ const AudioToolSuccessSchema = z.object({
   text: z.string(),
   language: z.string().optional(),
   durationSeconds: z.number().nonnegative().optional(),
-  mimeType: z.enum(["audio/webm", "audio/ogg", "audio/mp4"]),
-  format: z.enum(["webm", "ogg", "m4a"]),
+  mimeType: z.enum([
+    "audio/webm",
+    "audio/ogg",
+    "audio/mp4",
+    "audio/mpeg",
+    "audio/wav",
+  ]),
+  format: z.enum(["webm", "ogg", "m4a", "mp3", "wav"]),
   bytes: z.number().int().nonnegative(),
   model: z.string(),
 });
@@ -206,7 +212,7 @@ export function createFetchAudioTool(
 
         const downloaded = await deps.attachments.download(target, {
           toolName: settings.toolName,
-          accept: "audio/webm,audio/ogg,audio/mp4",
+          accept: "audio/webm,audio/ogg,audio/mp4,audio/mpeg,audio/wav",
           maxBytes: settings.maxBytes,
           timeoutMs: settings.timeoutMs,
           validateContentType: (contentType) => {

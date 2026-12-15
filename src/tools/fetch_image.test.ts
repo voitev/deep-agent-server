@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
+import sharp from "sharp";
 
 import { createFetchImageTool } from "./fetch_image.tool.js";
 import type {
@@ -112,6 +113,55 @@ describe("createFetchImageTool", () => {
 
   it("rejects a buffer without image magic bytes", async () => {
     const { reader } = createFakeReader({ buffer: Buffer.from("not an image") });
+    const tool = createFetchImageTool({
+      attachments: reader,
+      getVisionModel: () => createFakeVisionModel().model,
+    });
+
+    await expect(tool.invoke({ fetchUrl: FETCH_URL })).rejects.toThrow(
+      "Unsupported image type.",
+    );
+  });
+
+  it("accepts GIF and AVIF images", async () => {
+    const source = sharp({
+      create: {
+        width: 2,
+        height: 2,
+        channels: 3,
+        background: { r: 255, g: 0, b: 0 },
+      },
+    });
+
+    const samples = [
+      { buffer: await source.clone().gif().toBuffer(), contentType: "image/gif" },
+      { buffer: await source.clone().avif().toBuffer(), contentType: "image/avif" },
+    ];
+
+    for (const sample of samples) {
+      const { reader } = createFakeReader(sample);
+      const vision = createFakeVisionModel();
+      const tool = createFetchImageTool({
+        attachments: reader,
+        getVisionModel: () => vision.model,
+      });
+
+      await expect(tool.invoke({ fetchUrl: FETCH_URL })).resolves.toBe(
+        "A small image.",
+      );
+      expect(JSON.stringify(vision.invoke.mock.calls[0]?.[0])).toContain(
+        "data:image/jpeg;base64,",
+      );
+    }
+  });
+
+  it("rejects an MP4 box that is not AVIF", async () => {
+    const buffer = Buffer.from([
+      0x00, 0x00, 0x00, 0x20,
+      0x66, 0x74, 0x79, 0x70,
+      0x69, 0x73, 0x6f, 0x6d,
+    ]);
+    const { reader } = createFakeReader({ buffer, contentType: "image/avif" });
     const tool = createFetchImageTool({
       attachments: reader,
       getVisionModel: () => createFakeVisionModel().model,

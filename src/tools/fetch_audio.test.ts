@@ -39,6 +39,12 @@ const IMAGE_ATTACHMENT = {
 };
 
 const WEBM_BYTES = Buffer.from([0x1a, 0x45, 0xdf, 0xa3]);
+const MP3_BYTES = Buffer.from([0xff, 0xfb, 0x90, 0x00]);
+const WAV_BYTES = Buffer.concat([
+  Buffer.from("RIFF", "ascii"),
+  Buffer.from([0x24, 0x00, 0x00, 0x00]),
+  Buffer.from("WAVE", "ascii"),
+]);
 
 type FetchAudioTool = ReturnType<typeof createFetchAudioTool>;
 
@@ -177,6 +183,63 @@ describe("createFetchAudioTool", () => {
     });
 
     expect(result).toMatchObject({ ok: true, text: "hello from audio" });
+  });
+
+  it("transcribes MP3 and WAV audio", async () => {
+    for (const sample of [
+      { buffer: MP3_BYTES, contentType: "audio/mpeg", format: "mp3" },
+      { buffer: WAV_BYTES, contentType: "audio/wav", format: "wav" },
+    ] as const) {
+      const { reader } = createFakeReader(sample);
+      const { transcriber } = createFakeTranscriber();
+      const tool = createTool({ reader, transcriber });
+
+      const result = await invoke(tool, {
+        fetchUrl: AUDIO_ATTACHMENT.fetchUrl,
+      });
+
+      expect(result).toMatchObject({
+        ok: true,
+        mimeType: sample.contentType,
+        format: sample.format,
+        bytes: sample.buffer.length,
+      });
+    }
+  });
+
+  it("advertises every supported audio type in the Accept header", async () => {
+    const { reader, download } = createFakeReader();
+    const tool = createTool({ reader });
+
+    await invoke(tool, { fetchUrl: AUDIO_ATTACHMENT.fetchUrl });
+
+    const options = download.mock.calls[0]?.[1] as DownloadOptions;
+    expect(options.accept.split(",")).toEqual(
+      expect.arrayContaining([
+        "audio/webm",
+        "audio/ogg",
+        "audio/mp4",
+        "audio/mpeg",
+        "audio/wav",
+      ]),
+    );
+  });
+
+  it("rejects AAC, which is not supported", async () => {
+    const { reader } = createFakeReader({
+      buffer: Buffer.from([0xff, 0xf1, 0x50, 0x80]),
+      contentType: "audio/aac",
+    });
+    const tool = createTool({ reader });
+
+    const result = await invoke(tool, {
+      fetchUrl: AUDIO_ATTACHMENT.fetchUrl,
+    });
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: "UNSUPPORTED_TYPE" },
+    });
   });
 
   it("forwards language and prompt", async () => {

@@ -103,6 +103,29 @@ describe("extractChatAttachments", () => {
     });
   });
 
+  it("accepts every MIME type added in stage 2", () => {
+    const cases = [
+      { kind: "image", mimeType: "image/gif", filename: "anim.gif" },
+      { kind: "image", mimeType: "image/avif", filename: "photo.avif" },
+      { kind: "audio", mimeType: "audio/mpeg", filename: "voice.mp3" },
+      { kind: "audio", mimeType: "audio/wav", filename: "voice.wav" },
+      { kind: "text", mimeType: "text/markdown", filename: "readme.md" },
+      { kind: "text", mimeType: "text/csv", filename: "data.csv" },
+      { kind: "text", mimeType: "application/json", filename: "data.json" },
+    ] as const;
+
+    for (const sample of cases) {
+      const attachment = makeAttachment({ ...sample });
+      const attachments = extractChatAttachments(block([attachment]));
+
+      expect(attachments).toHaveLength(1);
+      expect(attachments[0]).toMatchObject({
+        mimeType: sample.mimeType,
+        filename: sample.filename,
+      });
+    }
+  });
+
   it("parses mixed text and PDF blocks", () => {
     const text = makeTextAttachment({
       id: "55555555-5555-4555-8555-555555555555",

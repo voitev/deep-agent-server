@@ -2,9 +2,37 @@ import { describe, expect, it } from "vitest";
 
 import {
   decodeTextAttachment,
+  normalizeTextMimeType,
   TextDecodeError,
   truncateText,
 } from "./text-format.js";
+
+describe("normalizeTextMimeType", () => {
+  it("accepts every supported text-like MIME type", () => {
+    expect(normalizeTextMimeType("text/plain")).toBe("text/plain");
+    expect(normalizeTextMimeType("text/markdown")).toBe("text/markdown");
+    expect(normalizeTextMimeType("text/csv")).toBe("text/csv");
+    expect(normalizeTextMimeType("application/json")).toBe("application/json");
+  });
+
+  it("strips parameters and normalizes casing", () => {
+    expect(normalizeTextMimeType("Text/Markdown; charset=utf-8")).toBe(
+      "text/markdown",
+    );
+  });
+
+  it("maps browser aliases", () => {
+    expect(normalizeTextMimeType("text/x-markdown")).toBe("text/markdown");
+    expect(normalizeTextMimeType("text/x-csv")).toBe("text/csv");
+    expect(normalizeTextMimeType("application/x-json")).toBe("application/json");
+  });
+
+  it("returns null for unsupported types", () => {
+    expect(normalizeTextMimeType("text/html")).toBeNull();
+    expect(normalizeTextMimeType("application/pdf")).toBeNull();
+    expect(normalizeTextMimeType("")).toBeNull();
+  });
+});
 
 describe("decodeTextAttachment", () => {
   it("decodes valid UTF-8 text", () => {
