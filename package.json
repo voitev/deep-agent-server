@@ -20,6 +20,7 @@
     "@langchain/openrouter": "^0.4.25",
     "deepagents": "^1.17.0",
     "dotenv": "^18.0.10",
+    "mammoth": "^1.13.1",
     "sharp": "^0.35.5",
     "unpdf": "^2.2.3",
     "zod": "^4.6.7"

@@ -12,7 +12,7 @@ default LangGraph port sequentially.
 
 | Graph id | Source | Purpose |
 | --- | --- | --- |
-| `agent` | `src/agent.ts` | General-purpose chat agent with image, audio, PDF and text attachment tools. |
+| `agent` | `src/agent.ts` | General-purpose chat agent with image, audio, PDF, DOCX and text attachment tools. |
 
 ## Attachments
 
@@ -26,6 +26,9 @@ The agent exposes:
   WebM, OGG, MP4/M4A, MP3 and WAV);
 - `fetch_pdf` for `kind: "pdf"` attachments (text extraction with Unpdf,
   page-range confirmation for large documents);
+- `fetch_docx` for `kind: "document"` attachments (text extraction with
+  mammoth; headings/paragraphs as plain text, tables flattened to cell text,
+  truncation marker);
 - `fetch_text` for `kind: "text"` attachments (`.txt`, `.md`, `.csv`, `.json`;
   strict UTF-8, truncation marker).
 
@@ -46,7 +49,8 @@ tool results so the graph can continue.
 Attachment tools follow a factory + ports + composition root pattern:
 
 - `src/tools/ports.ts` defines `AttachmentReader`, `VisionModelFactory`,
-  `Transcriber`, `PdfExtractor` and shared error/result contracts.
+  `Transcriber`, `PdfExtractor`, `DocxExtractor` and shared
+  error/result contracts.
 - `src/tools/fetch_*.tool.ts` are portable factories: they never read
   `process.env` and never import models or storage adapters.
 - `src/tools/fetch_*.ts` are composition roots: they read environment
@@ -54,8 +58,8 @@ Attachment tools follow a factory + ports + composition root pattern:
   the graph.
 - `src/tools/attachment-reader.ts` is the HTTP attachment adapter
   (allowlist validation plus download).
-- `src/services/` holds the OpenRouter transcription and Unpdf PDF
-  extraction adapters.
+- `src/services/` holds the OpenRouter transcription, Unpdf PDF extraction
+  and mammoth DOCX extraction adapters.
 
 ## Setup
 
@@ -89,15 +93,16 @@ src/
   agent.test.ts
   lib/                     # attachment download
   models/models.ts         # central chat/vision model configuration
-  services/                # OpenRouter transcription + PDF text extraction
+  services/                # OpenRouter transcription + PDF/DOCX text extraction
   tools/
     ports.ts               # portable tool contracts
     attachment-reader.ts   # HTTP attachment adapter
     chat-attachments.ts    # pure [[CHAT_ATTACHMENTS]] parser
-    audio-format.ts, page-range.ts, pdf-format.ts, text-format.ts
+    audio-format.ts, docx-format.ts, page-range.ts, pdf-format.ts, text-format.ts
     fetch_image.tool.ts + fetch_image.ts   # portable factory + composition root
     fetch_audio.tool.ts + fetch_audio.ts
     fetch_pdf.tool.ts + fetch_pdf.ts
+    fetch_docx.tool.ts + fetch_docx.ts
     fetch_text.tool.ts + fetch_text.ts
 langgraph.json             # graph registry (agent only)
 plans/                     # historical implementation plans

@@ -28,6 +28,7 @@ const SUPPORTED_MIME_TYPES = [
   "audio/mpeg",
   "audio/wav",
   "application/pdf",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   "text/plain",
   "text/markdown",
   "text/csv",
@@ -38,6 +39,7 @@ export const ChatAttachmentKindSchema = z.enum([
   "image",
   "audio",
   "pdf",
+  "document",
   "text",
 ]);
 export const ChatAttachmentMimeTypeSchema = z.enum(SUPPORTED_MIME_TYPES);

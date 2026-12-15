@@ -208,3 +208,41 @@ export class PdfInvalidPageRangeError extends Error {
     this.name = "PdfInvalidPageRangeError";
   }
 }
+
+export interface DocxExtractionResult {
+  /** Full extracted document text, before the caller's character cap. */
+  text: string;
+}
+
+export interface DocxExtractOptions {
+  timeoutMs: number;
+}
+
+/**
+ * Port for DOCX text extraction providers. The mammoth implementation lives
+ * in src/services/docx-extraction.ts and is injected by the composition root.
+ * Character truncation is a tool policy, not an extractor concern, so the
+ * extractor returns the full text.
+ */
+export type DocxExtractor = (
+  buffer: Buffer,
+  options: DocxExtractOptions,
+) => Promise<DocxExtractionResult>;
+
+export type DocxExtractionErrorCode =
+  | "CORRUPTED"
+  | "TIMEOUT"
+  | "EXTRACTION_FAILED";
+
+/**
+ * Shared error contract between the DOCX tool and extraction adapters.
+ */
+export class DocxExtractionError extends Error {
+  constructor(
+    public readonly code: DocxExtractionErrorCode,
+    message: string,
+  ) {
+    super(message);
+    this.name = "DocxExtractionError";
+  }
+}

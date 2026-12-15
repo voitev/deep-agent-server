@@ -45,6 +45,23 @@ function makePdfAttachment(
   });
 }
 
+function makeDocxAttachment(
+  overrides: Partial<ChatAttachment> = {},
+): ChatAttachment {
+  const id = overrides.id ?? BASE_ID;
+  return makeAttachment({
+    id,
+    kind: "document",
+    filename: "report.docx",
+    mimeType:
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    size: 482133,
+    url: `/api/files/${id}`,
+    fetchUrl: `http://127.0.0.1:3000/api/files/${id}`,
+    ...overrides,
+  });
+}
+
 function makeTextAttachment(
   overrides: Partial<ChatAttachment> = {},
 ): ChatAttachment {
@@ -87,6 +104,20 @@ describe("extractChatAttachments", () => {
       id: attachment.id,
       kind: "pdf",
       mimeType: "application/pdf",
+    });
+  });
+
+  it("parses a DOCX reference block", () => {
+    const attachment = makeDocxAttachment();
+    const attachments = extractChatAttachments(block([attachment], "Use fetch_docx."));
+
+    expect(attachments).toHaveLength(1);
+    expect(attachments[0]).toMatchObject({
+      id: attachment.id,
+      kind: "document",
+      mimeType:
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      filename: "report.docx",
     });
   });
 
