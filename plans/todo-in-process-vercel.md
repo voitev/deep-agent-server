@@ -1,7 +1,7 @@
 # TODO (post-MVP): агент ин-процессом на Vercel, без LangGraph Server
 
 Статус: **не MVP**. Это фаза «продакшн» из roadmap основного плана
-(`plans/ai-file-agent-starter-plan.md`, раздел 6). Начинать только после того,
+(`plans/archive/ai-file-agent-starter-plan.md`, раздел 6). Начинать только после того,
 как MVP на LangSmith (этапы 0–8 основного плана) работает и есть явный сигнал
 для ухода: исчерпание квот/лицензионные ограничения LangSmith либо требование
 полностью self-hosted демо 24/7.
