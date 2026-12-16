@@ -1,10 +1,18 @@
 # Deep Agent Server (general chat agent)
 
 TypeScript backend for a general-purpose DeepAgents/LangGraph chat agent with
-chat-attachment tools. This repository was split from a combined server; the
-vocabulary image generator now lives in the separate `vocabulary-image-agent`
-repository. The two servers are not run at the same time, so both use the same
-default LangGraph port sequentially.
+chat-attachment tools.
+
+This repository is a release export of `apps/agent` from the
+[`ai-file-agent-starter`](https://github.com/voitev/ai-file-agent-starter)
+monorepo, where development happens. The paired chat UI is `apps/web` in the
+same monorepo and is exported to
+[`voitev/deep-agents-ui`](https://github.com/voitev/deep-agents-ui).
+
+The backend was split from a combined server; the vocabulary image generator
+now lives in the separate `vocabulary-image-agent` repository. The two servers
+are not run at the same time, so both use the same default LangGraph port
+sequentially.
 
 ## Graph
 
@@ -16,7 +24,8 @@ default LangGraph port sequentially.
 
 ## Attachments
 
-The paired chat UI is `voitev/deep-agents-ui`. It may append a
+The paired chat UI ([`voitev/deep-agents-ui`](https://github.com/voitev/deep-agents-ui),
+source in `apps/web` of the starter monorepo) may append a
 `[[CHAT_ATTACHMENTS]]` reference to the human message.
 The agent exposes:
 
@@ -74,7 +83,8 @@ cp .env.example .env
 # set OPENROUTER_API_KEY
 # set FETCH_FILE_ALLOWED_ORIGINS for attachments
 # set VISION_MODEL for images and AUDIO_TRANSCRIPTION_MODEL for audio
-# set AGENT_FILE_SERVICE_TOKEN to the same value as in apps/web/.env.local
+# set AGENT_FILE_SERVICE_TOKEN to the same value as in the paired chat app's env
+# (apps/web/.env.local in the ai-file-agent-starter monorepo)
 ```
 
 The browser calls this server directly, so `langgraph.json`
