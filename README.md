@@ -78,13 +78,19 @@ Attachment tools follow a factory + ports + composition root pattern:
 Models are resolved through a registry (`src/models/`) and composition root
 (`src/composition.ts`) with a per-provider adapter (`src/providers/`):
 
-- The `default` profile is built from `AGENT_MODEL`, `STRUCTURED_MODEL`,
-  `VISION_MODEL` and `AUDIO_TRANSCRIPTION_MODEL` (vision/transcription are
-  optional and fail lazily when their tool is called).
+- The `default` profile is built from `AGENT_MODEL` (fallback
+  `deepseek/deepseek-v4.1-flash-1017`), `STRUCTURED_MODEL` (fallback
+  `openai/gpt-oss-20b`), `VISION_MODEL` and `AUDIO_TRANSCRIPTION_MODEL`
+  (vision/transcription are optional and fail lazily when their tool is
+  called).
 - Named profiles (for example `example`) use fixed model ids and cover all
-  roles: `agent`, `structured`, `vision`, `transcription`.
+  roles: `agent`/`vision` = `deepseek/deepseek-v4.1-flash-1017`,
+  `structured` = `openai/gpt-oss-20b`, `transcription` =
+  `qwen/qwen3-asr-1.7b` (the current graph uses the `agent` role for chat).
 - Selection precedence for a new thread: explicit `requestedProfile` →
-  `AGENT_MODEL_PROFILE` → `default`.
+  `AGENT_MODEL_PROFILE` → `default`. Model env vars affect only `default`;
+  environment values are read at agent startup, so restart `npm run dev` and
+  create a new thread to switch profiles. Existing threads keep their profile.
 - The middleware (`src/middleware/model-profile.ts`) persists `profileId` and
   resolved model ids in the thread state and swaps the chat model per model
   call. Changing profile mid-thread is rejected; resume and follow-up
@@ -104,9 +110,48 @@ await client.runs.stream(threadId, "agent", {
 });
 ```
 
-There is no profile picker in the web UI in v1. Invalid or unknown profile ids
-fail with a `ModelProfileError` (the message lists available profiles) instead
-of silently falling back.
+For `useStream`/`stream.submit`, use
+`await stream.submit(input, { context: { requestedProfile: "example" } })`;
+`config: { configurable: { requestedProfile: "example" } }` is accepted as a
+fallback. There is no profile picker in the web UI in v1. Invalid or unknown
+profile ids fail with a `ModelProfileError` (the message lists available
+profiles) instead of silently falling back; changing profile in an existing
+thread is rejected.
+
+## Run telemetry
+
+`src/middleware/telemetry.ts` collects one structured record per run segment
+(`src/telemetry/`). A new user question starts a new `runId`; HITL resume adds
+the next segment to the same `runId`. Records are written by sinks:
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `RUN_TELEMETRY_SINK` | `console` | `console`, `jsonl`, `both`, or `off` |
+| `RUN_TELEMETRY_JSONL_PATH` | unset | Opt-in append-only JSONL file path; setting only this enables `both` |
+| `RUN_TELEMETRY_CONTENT_MODE` | `preview` | `metadata`, `preview` (truncated/redacted), or `full` (explicit opt-in, redacted; may still contain sensitive user content) |
+| `RUN_TELEMETRY_PREVIEW_LIMIT` | `400` | Max characters per preview content string |
+
+The default console sink prints one JSON line per segment; `RUN_TELEMETRY_SINK=off`
+disables telemetry middleware entirely. Setting only
+`RUN_TELEMETRY_JSONL_PATH` enables both console and JSONL. `jsonl` and `both`
+require the path; invalid values fail at startup with `TelemetryConfigError`.
+Environment values are read at startup, so restart `npm run dev` after changing
+them. JSONL resolves relative paths from the agent working directory, creates
+the parent directory lazily and never rotates or truncates the file; `.data/`
+is gitignored. On serverless/LangSmith deployments the local filesystem is
+ephemeral, so use console logs or an external sink there. Sink errors are logged
+and never fail or delay the run. The checkpoint stores only correlation ids and
+counters (`telemetryState`), never prompts, tool arguments or previews.
+
+Secret-like values (API keys, Authorization/Bearer, cookies, service tokens,
+query secrets, data URIs/base64) are redacted before writing in every mode, and
+the redaction count is stored in `redactions`. `full` is explicit opt-in only
+and may still contain sensitive user content even after redaction; use it only
+for temporary debugging.
+
+See [Run telemetry: how to use it](../../docs/run-telemetry.md) for JSONL
+examples, `tail`/`jq` recipes, record fields, event types, logical-run/segment
+semantics and partial-record behavior.
 
 ## Setup
 
@@ -121,6 +166,7 @@ cp .env.example .env
 # set AGENT_FILE_SERVICE_TOKEN to the same value as in the paired chat app's env
 # (apps/web/.env.local in the ai-file-agent-starter monorepo)
 # optional: set AGENT_MODEL_PROFILE to select a named profile (e.g. "example")
+# optional: set RUN_TELEMETRY_JSONL_PATH=./.data/run-logs.jsonl for JSONL logs
 ```
 
 The browser calls this server directly, so `langgraph.json`
@@ -136,9 +182,10 @@ npm run typecheck  # tsc --noEmit
 npm test           # vitest run
 ```
 
-Attachment settings are read when their composition roots are imported;
-restart `npm run dev` after changing `.env`. See `.env.example` for the full
-environment variable list.
+Attachment, model-profile and telemetry settings are read at startup (some
+attachment composition roots read env when imported); restart `npm run dev`
+after changing `.env`. See `.env.example` for the full environment variable
+list.
 
 ## Project layout
 
@@ -148,11 +195,12 @@ src/
   agent.test.ts
   composition.ts           # provider/profile composition root, runtime resolvers
   lib/                     # attachment download
-  middleware/              # per-thread model profile middleware
+  middleware/              # model-profile and run-telemetry middleware
   models/                  # registry schema, builtin profiles, resolution, state
   models/models.ts         # legacy model exports (kept for back-compat/tests)
   providers/               # OpenRouter adapter behind the provider port
   services/                # OpenRouter transcription + PDF/DOCX text extraction
+  telemetry/               # schema v1, collector, sinks, redaction, config, state
   tools/
     ports.ts               # portable tool contracts
     attachment-reader.ts   # HTTP attachment adapter
