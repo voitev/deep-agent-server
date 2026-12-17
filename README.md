@@ -85,6 +85,7 @@ cp .env.example .env
 # set VISION_MODEL for images and AUDIO_TRANSCRIPTION_MODEL for audio
 # set AGENT_FILE_SERVICE_TOKEN to the same value as in the paired chat app's env
 # (apps/web/.env.local in the ai-file-agent-starter monorepo)
+# optional: set AGENT_MODEL_PROFILE to select a named profile (e.g. "example")
 ```
 
 The browser calls this server directly, so `langgraph.json`

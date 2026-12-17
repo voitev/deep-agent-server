@@ -1,43 +1,30 @@
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
-import { ChatOpenRouter } from "@langchain/openrouter";
+import type { ChatOpenRouter } from "@langchain/openrouter";
 
-function readModelName(name: string, fallback: string): string {
-  const value = process.env[name]?.trim();
-  return value || fallback;
-}
-
-/** Chat model used by the agent graphs. Override with AGENT_MODEL. */
-export const model = new ChatOpenRouter({
-  model: readModelName("AGENT_MODEL", "deepseek/deepseek-v4.1-flash-1017"),
-  temperature: 0,
-  modelKwargs: {
-    provider: {
-      sort: "price",
-    },
-  },
-});
-
-/** Model used for structured output. Override with STRUCTURED_MODEL. */
-export const structured_model = new ChatOpenRouter({
-  model: readModelName("STRUCTURED_MODEL", "openai/gpt-oss-20b"),
-  temperature: 0,
-  apiKey: process.env.OPENROUTER_API_KEY,
-});
+import { loadProfileRuntime } from "../composition.js";
 
 /**
- * Vision model used by the fetch_image tool.
- *
- * VISION_MODEL is required configuration and is validated lazily so graphs can
- * still start when the tool is registered but never called.
+ * Legacy named exports for the current static graph. Models are now resolved
+ * through the registry and composition root (env-configured default profile or
+ * AGENT_MODEL_PROFILE) instead of constructing standalone ChatOpenRouter
+ * singletons here. Stage B replaces these exports with per-invocation runtime
+ * resolution.
+ */
+const runtime = loadProfileRuntime(process.env);
+
+/** Chat model used by the agent graphs. Override with AGENT_MODEL. */
+export const model = runtime.createChatModel("agent") as ChatOpenRouter;
+
+/** Model used for structured output. Override with STRUCTURED_MODEL. */
+export const structured_model = runtime.createChatModel(
+  "structured",
+) as ChatOpenRouter;
+
+/**
+ * Vision model used by the fetch_image tool. VISION_MODEL is required
+ * configuration and is validated lazily so graphs can still start when the
+ * tool is registered but never called.
  */
 export function getVisionModel(): BaseChatModel {
-  const visionModel = process.env.VISION_MODEL?.trim();
-  if (!visionModel) {
-    throw new Error("VISION_MODEL is not configured.");
-  }
-
-  return new ChatOpenRouter({
-    model: visionModel,
-    temperature: 0,
-  });
+  return runtime.createVisionModelFactory()();
 }

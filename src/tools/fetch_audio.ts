@@ -1,12 +1,13 @@
+import { loadProfileRuntime } from "../composition.js";
 import { readPositiveInt } from "../lib/attachment-download.js";
-import { transcribeAudio } from "../services/transcription.js";
 import { httpAttachmentReader } from "./attachment-reader.js";
 import { createFetchAudioTool } from "./fetch_audio.tool.js";
 
 /**
- * Application wiring for fetch_audio. This is the only place that combines the
- * portable tool with environment settings, the transcription adapter and the
- * HTTP attachment reader.
+ * Application wiring for fetch_audio. This composition root combines the
+ * portable tool with environment settings, the selected profile's transcriber
+ * and the HTTP attachment reader. Provider specifics stay behind the provider
+ * port and are resolved through the shared composition module.
  */
 const fetchMaxBytes = readPositiveInt(
   "FETCH_FILE_MAX_BYTES",
@@ -14,10 +15,14 @@ const fetchMaxBytes = readPositiveInt(
 );
 const audioMaxBytes = readPositiveInt("AUDIO_MAX_BYTES", 10 * 1024 * 1024);
 
+const runtime = loadProfileRuntime(process.env);
+
 export const fetchAudio = createFetchAudioTool(
   {
     attachments: httpAttachmentReader,
-    transcribe: transcribeAudio,
+    transcribe: runtime.createTranscriber({
+      timeoutMs: readPositiveInt("AUDIO_TRANSCRIPTION_TIMEOUT_MS", 120_000),
+    }),
   },
   {
     maxBytes: Math.min(audioMaxBytes, fetchMaxBytes),

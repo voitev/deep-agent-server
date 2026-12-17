@@ -5,6 +5,7 @@ import { TranscriptionError } from "../tools/ports.js";
 import type {
   TranscribeAudioInput,
   TranscribeAudioResult,
+  Transcriber,
   TranscriptionErrorCode,
 } from "../tools/ports.js";
 
@@ -12,6 +13,7 @@ export { TranscriptionError };
 export type {
   TranscribeAudioInput,
   TranscribeAudioResult,
+  Transcriber,
   TranscriptionErrorCode,
 };
 
@@ -21,6 +23,7 @@ const OPENROUTER_TRANSCRIPTIONS_URL =
 // OpenRouter limits base64 JSON uploads to roughly the same 25 MB multipart cap.
 const MAX_PROVIDER_BODY_BYTES = 25 * 1024 * 1024;
 const MAX_PROVIDER_RESPONSE_BYTES = 5 * 1024 * 1024;
+const DEFAULT_TIMEOUT_MS = 120_000;
 
 const SttResponseSchema = z
   .object({
@@ -38,42 +41,10 @@ const SttResponseSchema = z
   })
   .passthrough();
 
-function readPositiveInt(name: string, fallback: number): number {
-  const raw = process.env[name];
-  if (!raw) {
-    return fallback;
-  }
-
-  const parsed = Number.parseInt(raw, 10);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
-}
-
-/**
- * The transcription model is required configuration. It intentionally has no
- * code-level default so a deployment cannot silently use an unexpected model.
- */
-export function getAudioTranscriptionModel(): string {
-  const model = process.env.AUDIO_TRANSCRIPTION_MODEL?.trim();
-  if (!model) {
-    throw new TranscriptionError(
-      "CONFIG_ERROR",
-      "AUDIO_TRANSCRIPTION_MODEL is not configured.",
-    );
-  }
-
-  return model;
-}
-
-function getOpenRouterApiKey(): string {
-  const apiKey = process.env.OPENROUTER_API_KEY?.trim();
-  if (!apiKey) {
-    throw new TranscriptionError(
-      "CONFIG_ERROR",
-      "OPENROUTER_API_KEY is not configured.",
-    );
-  }
-
-  return apiKey;
+export interface OpenRouterTranscriberConfig {
+  model: string;
+  apiKey?: string;
+  timeoutMs?: number;
 }
 
 function extractProviderMessage(raw: string): string {
@@ -187,133 +158,157 @@ async function readResponseText(
   }
 }
 
-export async function transcribeAudio(
-  input: TranscribeAudioInput,
-): Promise<TranscribeAudioResult> {
-  const model = getAudioTranscriptionModel();
-  const apiKey = getOpenRouterApiKey();
-  const timeoutMs = readPositiveInt("AUDIO_TRANSCRIPTION_TIMEOUT_MS", 120_000);
-
-  const base64Audio = input.audio.toString("base64");
-  const requestBody = JSON.stringify({
-    model,
-    input_audio: {
-      data: base64Audio,
-      format: input.format,
-    },
-    ...(input.language ? { language: input.language } : {}),
-    ...(input.prompt?.trim() ? { prompt: input.prompt.trim() } : {}),
-  });
-
-  if (Buffer.byteLength(requestBody, "utf8") > MAX_PROVIDER_BODY_BYTES) {
-    throw new TranscriptionError(
-      "TOO_LARGE",
-      "Audio is too large to transcribe.",
-    );
-  }
-
-  const startedAt = Date.now();
-  let response: Response;
-  try {
-    response = await fetch(OPENROUTER_TRANSCRIPTIONS_URL, {
-      method: "POST",
-      redirect: "error",
-      signal: AbortSignal.timeout(timeoutMs),
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: requestBody,
-    });
-  } catch (error) {
-    if (
-      error instanceof Error &&
-      (error.name === "TimeoutError" || error.name === "AbortError")
-    ) {
+/**
+ * Builds the OpenRouter speech-to-text adapter for one registry record. The
+ * model and credentials are captured at construction; missing configuration
+ * fails lazily when the transcriber is invoked. No env reads happen here.
+ */
+export function createOpenRouterTranscriber(
+  config: OpenRouterTranscriberConfig,
+): Transcriber {
+  return async (input: TranscribeAudioInput): Promise<TranscribeAudioResult> => {
+    const model = config.model.trim();
+    if (!model) {
       throw new TranscriptionError(
-        "TIMEOUT",
-        `Audio transcription timed out after ${timeoutMs} ms.`,
+        "CONFIG_ERROR",
+        "AUDIO_TRANSCRIPTION_MODEL is not configured.",
       );
     }
-    throw new TranscriptionError("PROVIDER_ERROR", "Audio transcription failed.");
-  }
 
-  const contentLength = Number(response.headers.get("content-length"));
-  if (
-    Number.isFinite(contentLength) &&
-    contentLength > MAX_PROVIDER_RESPONSE_BYTES
-  ) {
-    throw new TranscriptionError(
-      "PROVIDER_ERROR",
-      "The transcription response is too large.",
-    );
-  }
+    const apiKey = config.apiKey?.trim();
+    if (!apiKey) {
+      throw new TranscriptionError(
+        "CONFIG_ERROR",
+        "OPENROUTER_API_KEY is not configured.",
+      );
+    }
 
-  const raw = await readResponseText(
-    response,
-    MAX_PROVIDER_RESPONSE_BYTES,
-    timeoutMs,
-  );
+    const timeoutMs =
+      config.timeoutMs && config.timeoutMs > 0
+        ? config.timeoutMs
+        : DEFAULT_TIMEOUT_MS;
 
-  if (!response.ok) {
-    throw new TranscriptionError(
-      "PROVIDER_ERROR",
-      providerErrorMessage(response.status, raw, model),
-    );
-  }
+    const base64Audio = input.audio.toString("base64");
+    const requestBody = JSON.stringify({
+      model,
+      input_audio: {
+        data: base64Audio,
+        format: input.format,
+      },
+      ...(input.language ? { language: input.language } : {}),
+      ...(input.prompt?.trim() ? { prompt: input.prompt.trim() } : {}),
+    });
 
-  let json: unknown;
-  try {
-    json = JSON.parse(raw);
-  } catch {
-    throw new TranscriptionError(
-      "PROVIDER_ERROR",
-      "OpenRouter returned an invalid JSON response.",
-    );
-  }
+    if (Buffer.byteLength(requestBody, "utf8") > MAX_PROVIDER_BODY_BYTES) {
+      throw new TranscriptionError(
+        "TOO_LARGE",
+        "Audio is too large to transcribe.",
+      );
+    }
 
-  const parsed = SttResponseSchema.safeParse(json);
-  if (!parsed.success) {
-    throw new TranscriptionError(
-      "PROVIDER_ERROR",
-      "OpenRouter returned an unexpected transcription response.",
-    );
-  }
-
-  const text = parsed.data.text.trim();
-  if (!text) {
-    throw new TranscriptionError(
-      "EMPTY_TRANSCRIPT",
-      "The audio did not contain recognizable speech.",
-    );
-  }
-
-  const usage = parsed.data.usage
-    ? {
-        ...(parsed.data.usage.seconds !== undefined
-          ? { seconds: parsed.data.usage.seconds }
-          : {}),
-        ...(parsed.data.usage.cost !== undefined
-          ? { cost: parsed.data.usage.cost }
-          : {}),
-        ...(parsed.data.usage.total_tokens !== undefined
-          ? { totalTokens: parsed.data.usage.total_tokens }
-          : {}),
+    const startedAt = Date.now();
+    let response: Response;
+    try {
+      response = await fetch(OPENROUTER_TRANSCRIPTIONS_URL, {
+        method: "POST",
+        redirect: "error",
+        signal: AbortSignal.timeout(timeoutMs),
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: requestBody,
+      });
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        (error.name === "TimeoutError" || error.name === "AbortError")
+      ) {
+        throw new TranscriptionError(
+          "TIMEOUT",
+          `Audio transcription timed out after ${timeoutMs} ms.`,
+        );
       }
-    : undefined;
+      throw new TranscriptionError("PROVIDER_ERROR", "Audio transcription failed.");
+    }
 
-  console.log(
-    `[fetch_audio] Transcribed ${input.audio.length} bytes (${input.format}) ` +
-      `with ${model} in ${Date.now() - startedAt} ms`,
-  );
+    const contentLength = Number(response.headers.get("content-length"));
+    if (
+      Number.isFinite(contentLength) &&
+      contentLength > MAX_PROVIDER_RESPONSE_BYTES
+    ) {
+      throw new TranscriptionError(
+        "PROVIDER_ERROR",
+        "The transcription response is too large.",
+      );
+    }
 
-  return {
-    text,
-    ...(parsed.data.language ? { language: parsed.data.language } : {}),
-    ...(parsed.data.duration !== undefined
-      ? { durationSeconds: parsed.data.duration }
-      : {}),
-    model,
-    ...(usage ? { usage } : {}),
+    const raw = await readResponseText(
+      response,
+      MAX_PROVIDER_RESPONSE_BYTES,
+      timeoutMs,
+    );
+
+    if (!response.ok) {
+      throw new TranscriptionError(
+        "PROVIDER_ERROR",
+        providerErrorMessage(response.status, raw, model),
+      );
+    }
+
+    let json: unknown;
+    try {
+      json = JSON.parse(raw);
+    } catch {
+      throw new TranscriptionError(
+        "PROVIDER_ERROR",
+        "OpenRouter returned an invalid JSON response.",
+      );
+    }
+
+    const parsed = SttResponseSchema.safeParse(json);
+    if (!parsed.success) {
+      throw new TranscriptionError(
+        "PROVIDER_ERROR",
+        "OpenRouter returned an unexpected transcription response.",
+      );
+    }
+
+    const text = parsed.data.text.trim();
+    if (!text) {
+      throw new TranscriptionError(
+        "EMPTY_TRANSCRIPT",
+        "The audio did not contain recognizable speech.",
+      );
+    }
+
+    const usage = parsed.data.usage
+      ? {
+          ...(parsed.data.usage.seconds !== undefined
+            ? { seconds: parsed.data.usage.seconds }
+            : {}),
+          ...(parsed.data.usage.cost !== undefined
+            ? { cost: parsed.data.usage.cost }
+            : {}),
+          ...(parsed.data.usage.total_tokens !== undefined
+            ? { totalTokens: parsed.data.usage.total_tokens }
+            : {}),
+        }
+      : undefined;
+
+    console.log(
+      `[fetch_audio] Transcribed ${input.audio.length} bytes (${input.format}) ` +
+        `with ${model} in ${Date.now() - startedAt} ms`,
+    );
+
+    return {
+      text,
+      ...(parsed.data.language ? { language: parsed.data.language } : {}),
+      ...(parsed.data.duration !== undefined
+        ? { durationSeconds: parsed.data.duration }
+        : {}),
+      model,
+      ...(usage ? { usage } : {}),
+    };
   };
 }

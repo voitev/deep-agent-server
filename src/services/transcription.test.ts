@@ -1,12 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  createOpenRouterTranscriber,
   TranscriptionError,
-  getAudioTranscriptionModel,
-  transcribeAudio,
 } from "./transcription.js";
 
 const fetchMock = vi.fn();
+
+function createTranscriber(
+  config: Partial<Parameters<typeof createOpenRouterTranscriber>[0]> = {},
+) {
+  return createOpenRouterTranscriber({
+    model: "test/model",
+    apiKey: "test-key",
+    ...config,
+  });
+}
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -15,38 +24,15 @@ function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
-describe("getAudioTranscriptionModel", () => {
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
-
-  it("returns the configured model", () => {
-    vi.stubEnv("AUDIO_TRANSCRIPTION_MODEL", "qwen/qwen3-asr-1.7b");
-    expect(getAudioTranscriptionModel()).toBe("qwen/qwen3-asr-1.7b");
-  });
-
-  it("throws a configuration error when the model is missing", () => {
-    vi.stubEnv("AUDIO_TRANSCRIPTION_MODEL", "");
-    expect(() => getAudioTranscriptionModel()).toThrowError(
-      new TranscriptionError(
-        "CONFIG_ERROR",
-        "AUDIO_TRANSCRIPTION_MODEL is not configured.",
-      ),
-    );
-  });
-});
-
-describe("transcribeAudio", () => {
+describe("createOpenRouterTranscriber", () => {
   beforeEach(() => {
-    vi.stubEnv("AUDIO_TRANSCRIPTION_MODEL", "test/model");
-    vi.stubEnv("OPENROUTER_API_KEY", "test-key");
     vi.stubGlobal("fetch", fetchMock);
     vi.spyOn(console, "log").mockImplementation(() => undefined);
   });
 
   afterEach(() => {
-    vi.unstubAllEnvs();
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
     fetchMock.mockReset();
   });
 
@@ -60,7 +46,7 @@ describe("transcribeAudio", () => {
       }),
     );
 
-    const result = await transcribeAudio({
+    const result = await createTranscriber()({
       audio: Buffer.from([1, 2, 3]),
       format: "webm",
       language: "en",
@@ -92,20 +78,34 @@ describe("transcribeAudio", () => {
   });
 
   it("fails with CONFIG_ERROR when the model is missing", async () => {
-    vi.stubEnv("AUDIO_TRANSCRIPTION_MODEL", "");
-
     await expect(
-      transcribeAudio({ audio: Buffer.from([1]), format: "webm" }),
-    ).rejects.toMatchObject({ code: "CONFIG_ERROR" });
+      createTranscriber({ model: "   " })({
+        audio: Buffer.from([1]),
+        format: "webm",
+      }),
+    ).rejects.toMatchObject({
+      code: "CONFIG_ERROR",
+      message: "AUDIO_TRANSCRIPTION_MODEL is not configured.",
+    });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("fails with CONFIG_ERROR when the API key is missing", async () => {
-    vi.stubEnv("OPENROUTER_API_KEY", "");
-
     await expect(
-      transcribeAudio({ audio: Buffer.from([1]), format: "webm" }),
-    ).rejects.toMatchObject({ code: "CONFIG_ERROR" });
+      createTranscriber({ apiKey: undefined })({
+        audio: Buffer.from([1]),
+        format: "webm",
+      }),
+    ).rejects.toBeInstanceOf(TranscriptionError);
+    await expect(
+      createTranscriber({ apiKey: undefined })({
+        audio: Buffer.from([1]),
+        format: "webm",
+      }),
+    ).rejects.toMatchObject({
+      code: "CONFIG_ERROR",
+      message: "OPENROUTER_API_KEY is not configured.",
+    });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -117,7 +117,7 @@ describe("transcribeAudio", () => {
       );
 
       await expect(
-        transcribeAudio({ audio: Buffer.from([1]), format: "webm" }),
+        createTranscriber()({ audio: Buffer.from([1]), format: "webm" }),
       ).rejects.toMatchObject({ code: "PROVIDER_ERROR" });
     },
   );
@@ -128,7 +128,7 @@ describe("transcribeAudio", () => {
     fetchMock.mockRejectedValue(timeoutError);
 
     await expect(
-      transcribeAudio({ audio: Buffer.from([1]), format: "webm" }),
+      createTranscriber()({ audio: Buffer.from([1]), format: "webm" }),
     ).rejects.toMatchObject({ code: "TIMEOUT" });
   });
 
@@ -136,7 +136,7 @@ describe("transcribeAudio", () => {
     fetchMock.mockRejectedValue(new Error("network down"));
 
     await expect(
-      transcribeAudio({ audio: Buffer.from([1]), format: "webm" }),
+      createTranscriber()({ audio: Buffer.from([1]), format: "webm" }),
     ).rejects.toMatchObject({ code: "PROVIDER_ERROR" });
   });
 
@@ -149,7 +149,7 @@ describe("transcribeAudio", () => {
     );
 
     await expect(
-      transcribeAudio({ audio: Buffer.from([1]), format: "webm" }),
+      createTranscriber()({ audio: Buffer.from([1]), format: "webm" }),
     ).rejects.toMatchObject({ code: "PROVIDER_ERROR" });
   });
 
@@ -157,7 +157,7 @@ describe("transcribeAudio", () => {
     fetchMock.mockResolvedValue(jsonResponse({ text: 123 }));
 
     await expect(
-      transcribeAudio({ audio: Buffer.from([1]), format: "webm" }),
+      createTranscriber()({ audio: Buffer.from([1]), format: "webm" }),
     ).rejects.toMatchObject({ code: "PROVIDER_ERROR" });
   });
 
@@ -165,7 +165,7 @@ describe("transcribeAudio", () => {
     fetchMock.mockResolvedValue(jsonResponse({ text: "   " }));
 
     await expect(
-      transcribeAudio({ audio: Buffer.from([1]), format: "webm" }),
+      createTranscriber()({ audio: Buffer.from([1]), format: "webm" }),
     ).rejects.toMatchObject({ code: "EMPTY_TRANSCRIPT" });
   });
 
@@ -178,13 +178,13 @@ describe("transcribeAudio", () => {
     );
 
     await expect(
-      transcribeAudio({ audio: Buffer.from([1]), format: "webm" }),
+      createTranscriber()({ audio: Buffer.from([1]), format: "webm" }),
     ).rejects.toMatchObject({ code: "PROVIDER_ERROR" });
   });
 
   it("rejects an oversized request before calling the provider", async () => {
     await expect(
-      transcribeAudio({
+      createTranscriber()({
         audio: Buffer.alloc(19 * 1024 * 1024),
         format: "webm",
       }),
