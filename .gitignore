@@ -39,3 +39,6 @@ coverage/
 # LangGraph
 .langgraph_api/
 .opencode/opencode.jsonc
+
+# Local run telemetry logs (RUN_TELEMETRY_JSONL_PATH)
+.data/

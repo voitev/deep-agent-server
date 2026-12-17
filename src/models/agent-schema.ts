@@ -9,7 +9,7 @@ import type { ModelEnvironment } from "./registry.js";
  * State schema fields for model profile persistence.
  * These are stored in the checkpoint and survive HITL resume.
  */
-const ModelProfileStateFields = {
+export const ModelProfileStateFields = {
   /** The selected profile ID */
   profileId: z.string().trim().min(1).optional(),
   /** Resolved model records per role for debugging/lab */

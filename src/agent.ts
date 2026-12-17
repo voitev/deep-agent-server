@@ -2,10 +2,16 @@ import { createDeepAgent } from "deepagents";
 
 import { loadProfileRuntime } from "./composition.js";
 import { createModelProfileMiddleware } from "./middleware/model-profile.js";
+import { createTelemetryMiddleware } from "./middleware/telemetry.js";
 import {
   ModelProfileContextSchema,
   ModelProfileState,
 } from "./models/agent-schema.js";
+import {
+  createRunLogSinks,
+  readTelemetryConfig,
+} from "./telemetry/config.js";
+import { createRunLogSinkWriter } from "./telemetry/sinks.js";
 import { fetchAudio } from "./tools/fetch_audio.js";
 import { fetchImage } from "./tools/fetch_image.js";
 import { fetchPdf } from "./tools/fetch_pdf.js";
@@ -59,11 +65,24 @@ const SYSTEM_PROMPT = `
 // model resolved from the persisted thread profile.
 const baseRuntime = loadProfileRuntime(process.env);
 
+const telemetryConfig = readTelemetryConfig(process.env);
+const telemetrySinks = createRunLogSinks(telemetryConfig);
+const telemetryMiddleware =
+  telemetryConfig.sink === "off"
+    ? []
+    : [
+        createTelemetryMiddleware({
+          contentMode: telemetryConfig.contentMode,
+          previewLimit: telemetryConfig.previewLimit,
+          emit: createRunLogSinkWriter(telemetrySinks),
+        }),
+      ];
+
 export const agent = createDeepAgent({
   model: baseRuntime.createChatModel("agent"),
   tools: [fetchAudio, fetchDocx, fetchImage, fetchPdf, fetchText],
   systemPrompt: SYSTEM_PROMPT,
   stateSchema: ModelProfileState,
   contextSchema: ModelProfileContextSchema,
-  middleware: [createModelProfileMiddleware()],
+  middleware: [createModelProfileMiddleware(), ...telemetryMiddleware],
 });

@@ -3,6 +3,7 @@ import {
   readProfileIdFromRuntime,
 } from "../composition.js";
 import { readPositiveInt } from "../lib/attachment-download.js";
+import { transcribeWithTelemetry } from "../telemetry/instrumentation.js";
 import { httpAttachmentReader } from "./attachment-reader.js";
 import { createFetchAudioTool } from "./fetch_audio.tool.js";
 
@@ -27,10 +28,29 @@ const resolveProfileRuntime = createProfileRuntimeResolver(process.env);
 export const fetchAudio = createFetchAudioTool(
   {
     attachments: httpAttachmentReader,
-    transcribe: (input, runtime) =>
-      resolveProfileRuntime(readProfileIdFromRuntime(runtime)).createTranscriber(
-        { timeoutMs: transcriptionTimeoutMs },
-      )(input),
+    transcribe: async (input, runtime) => {
+      const profileRuntime = resolveProfileRuntime(
+        readProfileIdFromRuntime(runtime),
+      );
+      let provider: string | undefined;
+      let model: string | undefined;
+      try {
+        const record = profileRuntime.resolveRecord("transcription");
+        provider = record.provider;
+        model = record.model;
+      } catch {
+        // The transcriber preserves the existing lazy configuration error.
+      }
+      return transcribeWithTelemetry({
+        transcriber: profileRuntime.createTranscriber({
+          timeoutMs: transcriptionTimeoutMs,
+        }),
+        input,
+        runtime,
+        ...(provider !== undefined ? { provider } : {}),
+        ...(model !== undefined ? { model } : {}),
+      });
+    },
   },
   {
     maxBytes: Math.min(audioMaxBytes, fetchMaxBytes),
