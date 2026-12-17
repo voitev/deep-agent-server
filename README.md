@@ -212,5 +212,4 @@ src/
     fetch_docx.tool.ts + fetch_docx.ts
     fetch_text.tool.ts + fetch_text.ts
 langgraph.json             # graph registry (agent only)
-plans/                     # historical implementation plans
 ```

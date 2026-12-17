@@ -42,3 +42,6 @@ coverage/
 
 # Local run telemetry logs (RUN_TELEMETRY_JSONL_PATH)
 .data/
+
+# Local archived plans (not tracked)
+plans/
