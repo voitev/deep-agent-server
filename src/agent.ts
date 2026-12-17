@@ -1,18 +1,16 @@
 import { createDeepAgent } from "deepagents";
-import { z } from "zod";
 
+import { loadProfileRuntime } from "./composition.js";
 import { createModelProfileMiddleware } from "./middleware/model-profile.js";
-import { ModelProfileState } from "./models/agent-schema.js";
+import {
+  ModelProfileContextSchema,
+  ModelProfileState,
+} from "./models/agent-schema.js";
 import { fetchAudio } from "./tools/fetch_audio.js";
 import { fetchImage } from "./tools/fetch_image.js";
 import { fetchPdf } from "./tools/fetch_pdf.js";
 import { fetchDocx } from "./tools/fetch_docx.js";
 import { fetchText } from "./tools/fetch_text.js";
-
-/** Context schema for initial profile selection (Zod, not persisted). */
-const ModelProfileContextSchema = z.object({
-  requestedProfile: z.string().trim().min(1).optional(),
-});
 
 /**
  * System prompt for the agent. Kept as a constant to avoid re-creation on each import.
@@ -56,9 +54,13 @@ const SYSTEM_PROMPT = `
  * HITL resume preserves the profile. A new question in the same thread continues
  * with the same profile. A different profile requires a new thread.
  */
+// createDeepAgent requires a real model instance at graph construction time.
+// It is only a base instance: wrapModelCall replaces it per invocation with the
+// model resolved from the persisted thread profile.
+const baseRuntime = loadProfileRuntime(process.env);
+
 export const agent = createDeepAgent({
-  // Model is a placeholder; the actual model is resolved in wrapModelCall middleware
-  model: "placeholder",
+  model: baseRuntime.createChatModel("agent"),
   tools: [fetchAudio, fetchDocx, fetchImage, fetchPdf, fetchText],
   systemPrompt: SYSTEM_PROMPT,
   stateSchema: ModelProfileState,

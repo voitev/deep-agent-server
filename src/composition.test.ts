@@ -3,7 +3,9 @@ import type { ChatOpenRouter } from "@langchain/openrouter";
 
 import {
   createProfileRuntime,
+  createProfileRuntimeResolver,
   loadProfileRuntime,
+  readProfileIdFromRuntime,
   readProviderCredentials,
 } from "./composition.js";
 import {
@@ -191,5 +193,39 @@ describe("profile composition", () => {
     expect(() => runtime.createChatModel("agent")).toThrow(
       "OPENROUTER_API_KEY is not configured.",
     );
+  });
+
+  it("resolves profiles lazily, caches runtimes and never falls back on unknown ids", () => {
+    const env = {
+      OPENROUTER_API_KEY: "test-key",
+      AGENT_MODEL: "env/agent",
+      AGENT_MODEL_PROFILE: "example",
+    };
+    const resolve = createProfileRuntimeResolver(env);
+
+    expect(resolve().profile.id).toBe("example");
+    expect(resolve("default").profile.id).toBe("default");
+    expect((resolve("default").createChatModel("agent") as ChatOpenRouter).model).toBe(
+      "env/agent",
+    );
+    expect(resolve("default")).toBe(resolve("default"));
+    expect(resolve("example")).toBe(resolve());
+
+    expect(() => resolve("missing")).toThrow(ModelProfileError);
+    expect(() => resolve("missing")).toThrow(
+      'Unknown model profile "missing". Available profiles: default, example.',
+    );
+  });
+
+  it("reads the persisted profile id from tool runtime state", () => {
+    expect(readProfileIdFromRuntime({ state: { profileId: "example" } })).toBe(
+      "example",
+    );
+    expect(readProfileIdFromRuntime({ state: { profileId: " default " } })).toBe(
+      "default",
+    );
+    expect(readProfileIdFromRuntime({ state: {} })).toBeUndefined();
+    expect(readProfileIdFromRuntime({ state: { profileId: "" } })).toBeUndefined();
+    expect(readProfileIdFromRuntime(undefined)).toBeUndefined();
   });
 });

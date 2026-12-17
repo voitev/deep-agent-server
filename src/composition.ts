@@ -155,3 +155,56 @@ export function loadProfileRuntime(
     readProviderCredentials(env),
   );
 }
+
+export type ProfileRuntimeResolver = (profileId?: string) => ProfileRuntime;
+
+/**
+ * Creates a lazy, cached profile runtime resolver. Unknown or disabled profile
+ * ids throw ModelProfileError instead of falling back to another profile.
+ * Omitted/blank ids resolve through the normal env precedence.
+ */
+export function createProfileRuntimeResolver(
+  configEnv: ModelEnvironment = process.env,
+  credentialsEnv: ModelEnvironment = configEnv,
+): ProfileRuntimeResolver {
+  const registry = createBuiltinRegistry(configEnv);
+  const credentials = readProviderCredentials(credentialsEnv);
+  const cache = new Map<string, ProfileRuntime>();
+
+  return (profileId) => {
+    const requestedProfile = profileId?.trim() || undefined;
+    const profile = resolveProfile(registry, {
+      env: configEnv,
+      ...(requestedProfile ? { requestedProfile } : {}),
+    });
+
+    const cached = cache.get(profile.id);
+    if (cached) {
+      return cached;
+    }
+
+    const runtime = createProfileRuntime(registry, profile, credentials);
+    cache.set(profile.id, runtime);
+    return runtime;
+  };
+}
+
+/**
+ * Reads the persisted profile id from a tool's LangGraph runtime state.
+ * Tools run after beforeAgent, so persisted state is the source of truth.
+ */
+export function readProfileIdFromRuntime(runtime: unknown): string | undefined {
+  if (!runtime || typeof runtime !== "object") {
+    return undefined;
+  }
+
+  const state = (runtime as { state?: unknown }).state;
+  if (!state || typeof state !== "object") {
+    return undefined;
+  }
+
+  const profileId = (state as { profileId?: unknown }).profileId;
+  return typeof profileId === "string" && profileId.trim()
+    ? profileId.trim()
+    : undefined;
+}

@@ -4,11 +4,10 @@ import type { ChatOpenRouter } from "@langchain/openrouter";
 import { loadProfileRuntime } from "../composition.js";
 
 /**
- * Legacy named exports for the current static graph. Models are now resolved
- * through the registry and composition root (env-configured default profile or
- * AGENT_MODEL_PROFILE) instead of constructing standalone ChatOpenRouter
- * singletons here. Stage B replaces these exports with per-invocation runtime
- * resolution.
+ * Legacy named exports kept for backward compatibility and tests. The graph
+ * no longer uses these singletons: middleware and tools resolve the model per
+ * invocation through the registry and composition root using the persisted
+ * thread profileId.
  */
 const runtime = loadProfileRuntime(process.env);
 

@@ -54,7 +54,7 @@ export interface AttachmentReader {
  * configuration errors until the tool is actually invoked and lets the
  * application swap providers without touching tool code.
  */
-export type VisionModelFactory = () => BaseChatModel;
+export type VisionModelFactory = (runtime?: unknown) => BaseChatModel;
 
 export type AudioFormat = "webm" | "ogg" | "m4a" | "mp3" | "wav";
 
@@ -105,6 +105,7 @@ export interface TranscribeAudioResult {
  */
 export type Transcriber = (
   input: TranscribeAudioInput,
+  runtime?: unknown,
 ) => Promise<TranscribeAudioResult>;
 
 export type PdfPageStatus = "text" | "empty" | "needs_vision";

@@ -148,6 +148,65 @@ describe("model profile runtime selection (B1-B3)", () => {
     expect(state.profileId).toBe("default");
   });
 
+  it("accepts requestedProfile via config.configurable fallback", async () => {
+    const agent = createTestAgent({});
+
+    await agent.invoke(
+      { messages: [{ role: "user", content: "Hello" }] },
+      {
+        configurable: {
+          thread_id: "test-thread-configurable",
+          requestedProfile: "example",
+        },
+      },
+    );
+
+    const state = await getAgentState(agent, "test-thread-configurable");
+    expect(state.profileId).toBe("example");
+  });
+
+  it("rejects profile change via configurable mid-thread", async () => {
+    const agent = createTestAgent({});
+
+    await agent.invoke(
+      { messages: [{ role: "user", content: "Hello" }] },
+      { configurable: { thread_id: "test-thread-4-configurable" } },
+    );
+
+    await expect(
+      agent.invoke(
+        { messages: [{ role: "user", content: "Hello again" }] },
+        {
+          configurable: {
+            thread_id: "test-thread-4-configurable",
+            requestedProfile: "example",
+          },
+        },
+      ),
+    ).rejects.toThrow(/Cannot change model profile mid-thread/);
+  });
+
+  it("rejects an unknown persisted profile instead of falling back", async () => {
+    const agent = createTestAgent({});
+
+    await agent.invoke(
+      { messages: [{ role: "user", content: "Hello" }] },
+      { configurable: { thread_id: "test-thread-missing-profile" } },
+    );
+
+    await agent.updateState(
+      { configurable: { thread_id: "test-thread-missing-profile" } },
+      { profileId: "missing" },
+    );
+
+    await expect(
+      agent.invoke(
+        { messages: [{ role: "user", content: "Again" }] },
+        { configurable: { thread_id: "test-thread-missing-profile" } },
+      ),
+    ).rejects.toThrow(/Unknown model profile "missing"/);
+  });
+
   it("rejects profile change mid-thread", async () => {
     const agent = createTestAgent({
       AGENT_MODEL_PROFILE: "default",

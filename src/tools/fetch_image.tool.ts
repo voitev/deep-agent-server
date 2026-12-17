@@ -188,7 +188,7 @@ export function createFetchImageTool(
   };
 
   return tool(
-    async ({ fetchUrl, url, task }) => {
+    async ({ fetchUrl, url, task }, runtime) => {
       const input = fetchUrl ?? url;
       if (!input) {
         throw new Error("fetchUrl is required.");
@@ -225,7 +225,7 @@ export function createFetchImageTool(
       const dataUri = `data:image/jpeg;base64,${jpeg.toString("base64")}`;
       const userTask = task?.trim() || settings.defaultTask;
 
-      const response = await deps.getVisionModel().invoke([
+      const response = await deps.getVisionModel(runtime).invoke([
         new SystemMessage(settings.systemPrompt),
         new HumanMessage({
           content: [

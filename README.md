@@ -73,6 +73,41 @@ Attachment tools follow a factory + ports + composition root pattern:
 - `src/services/` holds the OpenRouter transcription, Unpdf PDF extraction
   and mammoth DOCX extraction adapters.
 
+## Model profiles
+
+Models are resolved through a registry (`src/models/`) and composition root
+(`src/composition.ts`) with a per-provider adapter (`src/providers/`):
+
+- The `default` profile is built from `AGENT_MODEL`, `STRUCTURED_MODEL`,
+  `VISION_MODEL` and `AUDIO_TRANSCRIPTION_MODEL` (vision/transcription are
+  optional and fail lazily when their tool is called).
+- Named profiles (for example `example`) use fixed model ids and cover all
+  roles: `agent`, `structured`, `vision`, `transcription`.
+- Selection precedence for a new thread: explicit `requestedProfile` →
+  `AGENT_MODEL_PROFILE` → `default`.
+- The middleware (`src/middleware/model-profile.ts`) persists `profileId` and
+  resolved model ids in the thread state and swaps the chat model per model
+  call. Changing profile mid-thread is rejected; resume and follow-up
+  questions keep the persisted profile.
+- `fetch_image` and `fetch_audio` composition roots read the persisted
+  `profileId` from the tool runtime state, so vision and transcription follow
+  the thread profile as well. The portable `*.tool.ts` factories receive the
+  runtime as an optional dependency argument and never read env.
+
+API clients pass `requestedProfile` on the first run via `context` (preferred)
+or `config.configurable`:
+
+```ts
+await client.runs.stream(threadId, "agent", {
+  input: { messages: [{ role: "user", content: "Hello" }] },
+  context: { requestedProfile: "example" },
+});
+```
+
+There is no profile picker in the web UI in v1. Invalid or unknown profile ids
+fail with a `ModelProfileError` (the message lists available profiles) instead
+of silently falling back.
+
 ## Setup
 
 Requirements: Node.js 24+.
@@ -111,8 +146,12 @@ environment variable list.
 src/
   agent.ts                 # general-purpose graph
   agent.test.ts
+  composition.ts           # provider/profile composition root, runtime resolvers
   lib/                     # attachment download
-  models/models.ts         # central chat/vision model configuration
+  middleware/              # per-thread model profile middleware
+  models/                  # registry schema, builtin profiles, resolution, state
+  models/models.ts         # legacy model exports (kept for back-compat/tests)
+  providers/               # OpenRouter adapter behind the provider port
   services/                # OpenRouter transcription + PDF/DOCX text extraction
   tools/
     ports.ts               # portable tool contracts

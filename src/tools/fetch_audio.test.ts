@@ -170,6 +170,7 @@ describe("createFetchAudioTool", () => {
     );
     expect(transcribe).toHaveBeenCalledWith(
       expect.objectContaining({ format: "webm" }),
+      expect.anything(),
     );
   });
 
@@ -255,6 +256,7 @@ describe("createFetchAudioTool", () => {
 
     expect(transcribe).toHaveBeenCalledWith(
       expect.objectContaining({ language: "ro", prompt: "colors" }),
+      expect.anything(),
     );
   });
 

@@ -134,8 +134,8 @@ const EXAMPLE_PROFILE: ModelProfile = {
 
 /**
  * Built-in registry: the env-derived `default` profile plus a static named
- * `example` profile covering every role. Used by tests today and by the
- * runtime resolver in later stages.
+ * `example` profile covering every role. Used by the runtime resolver and
+ * composition root for per-thread profile selection.
  */
 export function createBuiltinRegistry(
   env: ModelEnvironment = process.env,

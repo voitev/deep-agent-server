@@ -54,15 +54,41 @@ export type ModelProfileStateUpdate = typeof ModelProfileState.Update;
 /**
  * Context schema for initial profile selection.
  * This is NOT persisted - only used for the first run to select the profile.
+ * Passed through LangGraph `context` (preferred) or `config.configurable`.
  */
-const ModelProfileContextFields = {
+export const ModelProfileContextSchema = z.object({
   /** Explicitly requested profile ID (from API/submit config) */
   requestedProfile: z.string().trim().min(1).optional(),
-};
+});
+export type ModelProfileContextType = z.infer<typeof ModelProfileContextSchema>;
 
-export const ModelProfileContext = new StateSchema(ModelProfileContextFields);
-export type ModelProfileContextType = typeof ModelProfileContext.State;
-export type ModelProfileContextUpdate = typeof ModelProfileContext.Update;
+/**
+ * Reads `requestedProfile` from the invocation runtime. LangGraph exposes the
+ * ephemeral context via `runtime.context`; `config.configurable` is accepted
+ * as a fallback for clients that pass it there.
+ */
+export function readRequestedProfile(runtime: unknown): string | undefined {
+  if (!runtime || typeof runtime !== "object") {
+    return undefined;
+  }
+
+  const { context, configurable } = runtime as {
+    context?: unknown;
+    configurable?: unknown;
+  };
+
+  for (const source of [context, configurable]) {
+    if (!source || typeof source !== "object") {
+      continue;
+    }
+    const value = (source as { requestedProfile?: unknown }).requestedProfile;
+    if (typeof value === "string" && value.trim()) {
+      return value.trim();
+    }
+  }
+
+  return undefined;
+}
 
 /**
  * Builds the initial state from context/env.
