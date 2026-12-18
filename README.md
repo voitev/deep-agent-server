@@ -18,9 +18,9 @@ sequentially.
 
 `langgraph.json` exposes one graph:
 
-| Graph id | Source | Purpose |
-| --- | --- | --- |
-| `agent` | `src/agent.ts` | General-purpose chat agent with image, audio, PDF, DOCX and text attachment tools. |
+| Graph id | Source         | Purpose                                                                            |
+| -------- | -------------- | ---------------------------------------------------------------------------------- |
+| `agent`  | `src/agent.ts` | General-purpose chat agent with image, audio, PDF, DOCX and text attachment tools. |
 
 ## Attachments
 
@@ -113,8 +113,10 @@ await client.runs.stream(threadId, "agent", {
 For `useStream`/`stream.submit`, use
 `await stream.submit(input, { context: { requestedProfile: "example" } })`;
 `config: { configurable: { requestedProfile: "example" } }` is accepted as a
-fallback. There is no profile picker in the web UI in v1. Invalid or unknown
-profile ids fail with a `ModelProfileError` (the message lists available
+fallback. The web UI can also offer a picker when
+`NEXT_PUBLIC_AGENT_MODEL_PROFILES` is set: it sends `requestedProfile` only on
+the first message of a new thread and locks the choice afterwards. Invalid or
+unknown profile ids fail with a `ModelProfileError` (the message lists available
 profiles) instead of silently falling back; changing profile in an existing
 thread is rejected.
 
@@ -124,12 +126,12 @@ thread is rejected.
 (`src/telemetry/`). A new user question starts a new `runId`; HITL resume adds
 the next segment to the same `runId`. Records are written by sinks:
 
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `RUN_TELEMETRY_SINK` | `console` | `console`, `jsonl`, `both`, or `off` |
-| `RUN_TELEMETRY_JSONL_PATH` | unset | Opt-in append-only JSONL file path; setting only this enables `both` |
-| `RUN_TELEMETRY_CONTENT_MODE` | `preview` | `metadata`, `preview` (truncated/redacted), or `full` (explicit opt-in, redacted; may still contain sensitive user content) |
-| `RUN_TELEMETRY_PREVIEW_LIMIT` | `400` | Max characters per preview content string |
+| Variable                      | Default   | Purpose                                                                                                                     |
+| ----------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `RUN_TELEMETRY_SINK`          | `console` | `console`, `jsonl`, `both`, or `off`                                                                                        |
+| `RUN_TELEMETRY_JSONL_PATH`    | unset     | Opt-in append-only JSONL file path; setting only this enables `both`                                                        |
+| `RUN_TELEMETRY_CONTENT_MODE`  | `preview` | `metadata`, `preview` (truncated/redacted), or `full` (explicit opt-in, redacted; may still contain sensitive user content) |
+| `RUN_TELEMETRY_PREVIEW_LIMIT` | `400`     | Max characters per preview content string                                                                                   |
 
 The default console sink prints one JSON line per segment; `RUN_TELEMETRY_SINK=off`
 disables telemetry middleware entirely. Setting only
