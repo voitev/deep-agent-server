@@ -89,7 +89,7 @@ Models are resolved through a registry (`src/models/`) and composition root
   `qwen/qwen3-asr-1.7b` (the current graph uses the `agent` role for chat).
 - Selection precedence for a new thread: explicit `requestedProfile` →
   `AGENT_MODEL_PROFILE` → `default`. Model env vars affect only `default`;
-  environment values are read at agent startup, so restart `npm run dev` and
+  environment values are read at agent startup, so restart `pnpm dev` and
   create a new thread to switch profiles. Existing threads keep their profile.
 - The middleware (`src/middleware/model-profile.ts`) persists `profileId` and
   resolved model ids in the thread state and swaps the chat model per model
@@ -137,12 +137,12 @@ The default console sink prints one JSON line per segment; `RUN_TELEMETRY_SINK=o
 disables telemetry middleware entirely. Setting only
 `RUN_TELEMETRY_JSONL_PATH` enables both console and JSONL. `jsonl` and `both`
 require the path; invalid values fail at startup with `TelemetryConfigError`.
-Environment values are read at startup, so restart `npm run dev` after changing
+Environment values are read at startup, so restart `pnpm dev` after changing
 them. JSONL resolves relative paths from the agent working directory, creates
 the parent directory lazily and never rotates or truncates the file; `.data/`
 is gitignored. On serverless or temporary container filesystems the local
 filesystem is ephemeral, so use console logs or an external sink there. The own
-Node server (`npm run start`) writes the same sink output. Sink errors are logged
+Node server (`pnpm start`) writes the same sink output. Sink errors are logged
 and never fail or delay the run. The checkpoint stores only correlation ids and
 counters (`telemetryState`), never prompts, tool arguments or previews.
 
@@ -158,10 +158,11 @@ semantics and partial-record behavior.
 
 ## Setup
 
-Requirements: Node.js 24+.
+Requirements: Node.js 24+ and pnpm 12.23.0 (pinned via `packageManager`; this
+replaces the previous npm prerequisite for this repository).
 
 ```bash
-npm install
+pnpm install --frozen-lockfile
 cp .env.example .env
 # set OPENROUTER_API_KEY
 # set FETCH_FILE_ALLOWED_ORIGINS for attachments
@@ -170,26 +171,28 @@ cp .env.example .env
 # (apps/web/.env.local in the ai-file-agent-starter monorepo)
 # optional: set AGENT_MODEL_PROFILE to select a named profile (e.g. "example")
 # optional: set RUN_TELEMETRY_JSONL_PATH=./.data/run-logs.jsonl for JSONL logs
+pnpm build      # compile src to dist; required before pnpm start
 ```
 
-With `npm run dev` the browser calls LangGraph Dev directly, so `langgraph.json`
+With `pnpm dev` the browser calls LangGraph Dev directly, so `langgraph.json`
 (`http.cors.allow_origins`) must list the chat UI origin. The default
 includes `http://localhost:3000` and `http://127.0.0.1:3000`; add any
-other host or port you use and restart `npm run dev`. The own Node server
+other host or port you use and restart `pnpm dev`. The own Node server
 below uses `AGENT_CORS_ORIGINS` for the same purpose.
 
 ## Commands
 
 ```bash
-npm run dev        # start LangGraph Dev
-npm run start      # start the own Node server with SQLite state
-npm run typecheck  # tsc --noEmit
-npm test           # vitest run
+pnpm dev        # start LangGraph Dev
+pnpm build      # compile src to dist (required before pnpm start)
+pnpm start      # start the own Node server with SQLite state
+pnpm typecheck  # tsc --noEmit
+pnpm test       # vitest run
 ```
 
 ## Own Node server (SQLite MVP)
 
-`npm run start` is the default way to run the agent. It runs the graph in this
+`pnpm start` is the default way to run the agent. It runs the graph in this
 repository's Node process without LangSmith or LangGraph Agent Server, using
 the official experimental `createEmbedServer` with the official SQLite
 checkpointer. The database stores thread metadata, run status and graph
@@ -225,6 +228,25 @@ Operational limits of this MVP:
 - `AGENT_DATA_DIR` should be a mounted writable path when containerized later.
   PostgreSQL, a shared queue and Docker are deliberately not implemented yet.
 
+## Container/Docker deployment (future option)
+
+Docker is **not implemented**: no Dockerfile, `.dockerignore`, compose file or
+published image exists in this repository. The agent is already a self-contained
+unit with its own lockfile, build and start commands, so packaging can be added
+later without changing the graph, tools or web protocol.
+
+A future container will need:
+
+- `AGENT_HOST=0.0.0.0` (the default `127.0.0.1` binds to loopback only);
+- a writable volume at `AGENT_DATA_DIR` or an explicit `AGENT_SQLITE_PATH` so
+  SQLite checkpoints survive container restarts;
+- secrets (`OPENROUTER_API_KEY`, `AGENT_FILE_SERVICE_TOKEN`) supplied via
+  environment variables or secrets, never baked into the image;
+- exactly one container instance per SQLite database (one owning process).
+
+Authentication and TLS must be provided by a reverse proxy before remote
+exposure; the agent endpoint has no built-in auth.
+
 Supported protocol surface used by the chat UI: assistant lookup, thread
 create/get/update state/delete/search with status and metadata filters,
 streaming runs with legacy SSE, HITL resume and run cancel. Full Agent Server
@@ -234,7 +256,7 @@ is read-only from the configured graph registry.
 
 Attachment, model-profile and telemetry settings are read at startup (some
 attachment composition roots read env when imported); restart the agent after
-changing `.env` (`npm run start` by default, or `npm run dev` in the LangGraph
+changing `.env` (`pnpm start` by default, or `pnpm dev` in the LangGraph
 Dev alternative). See `.env.example` for the full environment variable list.
 
 ## Project layout
@@ -243,7 +265,7 @@ Dev alternative). See `.env.example` for the full environment variable list.
 src/
   agent.ts                 # general-purpose graph
   agent.test.ts
-  server.ts                # own Node server entrypoint (`npm run start`)
+  server.ts                # own Node server entrypoint (`pnpm start`)
   hosting/                 # embed server composition, SQLite repository, lock, tests
   composition.ts           # provider/profile composition root, runtime resolvers
   lib/                     # attachment download
