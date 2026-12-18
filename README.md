@@ -140,8 +140,9 @@ require the path; invalid values fail at startup with `TelemetryConfigError`.
 Environment values are read at startup, so restart `npm run dev` after changing
 them. JSONL resolves relative paths from the agent working directory, creates
 the parent directory lazily and never rotates or truncates the file; `.data/`
-is gitignored. On serverless/LangSmith deployments the local filesystem is
-ephemeral, so use console logs or an external sink there. Sink errors are logged
+is gitignored. On serverless or temporary container filesystems the local
+filesystem is ephemeral, so use console logs or an external sink there. The own
+Node server (`npm run start`) writes the same sink output. Sink errors are logged
 and never fail or delay the run. The checkpoint stores only correlation ids and
 counters (`telemetryState`), never prompts, tool arguments or previews.
 
@@ -171,23 +172,70 @@ cp .env.example .env
 # optional: set RUN_TELEMETRY_JSONL_PATH=./.data/run-logs.jsonl for JSONL logs
 ```
 
-The browser calls this server directly, so `langgraph.json`
+With `npm run dev` the browser calls LangGraph Dev directly, so `langgraph.json`
 (`http.cors.allow_origins`) must list the chat UI origin. The default
 includes `http://localhost:3000` and `http://127.0.0.1:3000`; add any
-other host or port you use and restart `npm run dev`.
+other host or port you use and restart `npm run dev`. The own Node server
+below uses `AGENT_CORS_ORIGINS` for the same purpose.
 
 ## Commands
 
 ```bash
 npm run dev        # start LangGraph Dev
+npm run start      # start the own Node server with SQLite state
 npm run typecheck  # tsc --noEmit
 npm test           # vitest run
 ```
 
+## Own Node server (SQLite MVP)
+
+`npm run start` is the default way to run the agent. It runs the graph in this
+repository's Node process without LangSmith or LangGraph Agent Server, using
+the official experimental `createEmbedServer` with the official SQLite
+checkpointer. The database stores thread metadata, run status and graph
+checkpoints in one file; `apps/web` keeps using the same SDK protocol.
+
+The step-by-step usage, deployment boundary, backup/reset and troubleshooting
+guide is [docs/agent-hosting.md](../../docs/agent-hosting.md).
+
+| Variable             | Default       | Purpose                                                        |
+| -------------------- | ------------- | -------------------------------------------------------------- |
+| `AGENT_HOST`         | `127.0.0.1`   | Listen address; keep loopback unless a proxy fronts the server |
+| `AGENT_PORT`         | `2024`        | Listen port                                                    |
+| `AGENT_STORAGE`      | `sqlite`      | Storage backend; only `sqlite` is supported in the MVP         |
+| `AGENT_DATA_DIR`     | `.agent_data` | Directory for the SQLite file                                  |
+| `AGENT_SQLITE_PATH`  | unset         | Optional explicit database path (overrides the data directory)|
+| `AGENT_CORS_ORIGINS` | local UI      | Comma-separated browser origins allowed to call the server     |
+| `AGENT_GRAPH_ID`     | `agent`       | Graph id exposed by the server                                 |
+
+The data directory is gitignored. Stop the process before deleting or copying
+the database. A lock file gives a database exactly one owning process; another
+start against the same path fails with the owning PID. A stale lock from a
+crashed process is replaced on the next start.
+
+Operational limits of this MVP:
+
+- runs execute inside the HTTP process and are not replayed after a restart;
+  active and pending runs become errors, and interrupted threads remain
+  resumable through their checkpoint;
+- there is no shared queue or multi-worker support; do not scale this backend
+  horizontally with SQLite;
+- the endpoint has no built-in authentication. It is loopback-only by default
+  and must sit behind a proxy/private network before being exposed;
+- `AGENT_DATA_DIR` should be a mounted writable path when containerized later.
+  PostgreSQL, a shared queue and Docker are deliberately not implemented yet.
+
+Supported protocol surface used by the chat UI: assistant lookup, thread
+create/get/update state/delete/search with status and metadata filters,
+streaming runs with legacy SSE, HITL resume and run cancel. Full Agent Server
+parity is not provided: assistant creation/versioning, the store, crons,
+webhooks, MCP, A2A and durable run replay are unsupported. Assistant discovery
+is read-only from the configured graph registry.
+
 Attachment, model-profile and telemetry settings are read at startup (some
-attachment composition roots read env when imported); restart `npm run dev`
-after changing `.env`. See `.env.example` for the full environment variable
-list.
+attachment composition roots read env when imported); restart the agent after
+changing `.env` (`npm run start` by default, or `npm run dev` in the LangGraph
+Dev alternative). See `.env.example` for the full environment variable list.
 
 ## Project layout
 
@@ -195,6 +243,8 @@ list.
 src/
   agent.ts                 # general-purpose graph
   agent.test.ts
+  server.ts                # own Node server entrypoint (`npm run start`)
+  hosting/                 # embed server composition, SQLite repository, lock, tests
   composition.ts           # provider/profile composition root, runtime resolvers
   lib/                     # attachment download
   middleware/              # model-profile and run-telemetry middleware

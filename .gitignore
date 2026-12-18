@@ -38,6 +38,9 @@ coverage/
 
 # LangGraph
 .langgraph_api/
+
+# Local agent hosting state (AGENT_DATA_DIR / SQLite)
+.agent_data/
 .opencode/opencode.jsonc
 
 # Local run telemetry logs (RUN_TELEMETRY_JSONL_PATH)

@@ -7,6 +7,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "start": "tsx src/server.ts",
     "dev": "npx @langchain/langgraph-cli dev --no-browser",
     "dev:clean": "node -e \"fs.rmSync('.langgraph_api', { recursive: true, force: true })\" && npx @langchain/langgraph-cli dev --no-browser"
   },
@@ -15,11 +16,16 @@
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
+    "@hono/node-server": "2.1.8",
     "@langchain/core": "^1.4.1",
     "@langchain/langgraph": "^1.7.5",
+    "@langchain/langgraph-api": "1.8.1",
+    "@langchain/langgraph-checkpoint-sqlite": "1.1.1",
     "@langchain/openrouter": "^0.4.25",
+    "better-sqlite3": "12.11.1",
     "deepagents": "^1.17.0",
     "dotenv": "^18.0.10",
+    "hono": "4.13.16",
     "mammoth": "^1.13.1",
     "sharp": "^0.35.5",
     "unpdf": "^2.2.3",
@@ -27,9 +33,12 @@
   },
   "devDependencies": {
     "@langchain/langgraph-cli": "^1.8.0",
+    "@types/better-sqlite3": "9.6.0",
+    "tsx": "4.23.16",
     "vitest": "^5.1.2"
   },
   "allowScripts": {
-    "esbuild@0.28.2": true
+    "esbuild@0.28.2": true,
+    "better-sqlite3@12.11.1": true
   }
 }
