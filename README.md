@@ -152,7 +152,7 @@ the redaction count is stored in `redactions`. `full` is explicit opt-in only
 and may still contain sensitive user content even after redaction; use it only
 for temporary debugging.
 
-See [Run telemetry: how to use it](../../docs/run-telemetry.md) for JSONL
+See [Run telemetry: how to use it](https://github.com/voitev/ai-file-agent-starter/blob/main/docs/run-telemetry.md) for JSONL
 examples, `tail`/`jq` recipes, record fields, event types, logical-run/segment
 semantics and partial-record behavior.
 
@@ -196,7 +196,7 @@ checkpointer. The database stores thread metadata, run status and graph
 checkpoints in one file; `apps/web` keeps using the same SDK protocol.
 
 The step-by-step usage, deployment boundary, backup/reset and troubleshooting
-guide is [docs/agent-hosting.md](../../docs/agent-hosting.md).
+guide is [docs/agent-hosting.md](https://github.com/voitev/ai-file-agent-starter/blob/main/docs/agent-hosting.md).
 
 | Variable             | Default       | Purpose                                                        |
 | -------------------- | ------------- | -------------------------------------------------------------- |
