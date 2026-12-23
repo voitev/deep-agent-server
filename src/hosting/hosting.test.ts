@@ -1,3 +1,5 @@
+import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -15,6 +17,7 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createHostingApp } from "./app.js";
 import { readHostingConfig, type HostingConfig } from "./config.js";
+import { acquireOwnerLock, OwnerLockError } from "./owner-lock.js";
 
 const State = Annotation.Root({
   messages: Annotation({
@@ -355,6 +358,109 @@ describe("restart persistence", () => {
     } finally {
       await second?.close();
       await first?.close();
+      fs.rmSync(dataDir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("owner lock", () => {
+  it("replaces a stale lock from a previous process incarnation with the same PID", () => {
+    const dataDir = makeTempDir();
+    const lockPath = path.join(dataDir, "agent.sqlite.lock");
+    const now = Date.now();
+    try {
+      fs.writeFileSync(
+        lockPath,
+        JSON.stringify({
+          pid: process.pid,
+          token: randomUUID(),
+          startedAt: new Date(now - 60_000).toISOString(),
+          processStartedAtMs: now - 120_000,
+        }),
+        "utf8",
+      );
+
+      const lock = acquireOwnerLock(lockPath);
+      try {
+        const current = JSON.parse(fs.readFileSync(lockPath, "utf8")) as {
+          pid: number;
+          processStartedAtMs?: number;
+        };
+        expect(current.pid).toBe(process.pid);
+        expect(current.processStartedAtMs).toBeGreaterThan(now - 120_000);
+        expect(current.processStartedAtMs).toBeLessThanOrEqual(Date.now());
+      } finally {
+        lock.release();
+      }
+    } finally {
+      fs.rmSync(dataDir, { recursive: true, force: true });
+    }
+  });
+
+  it("replaces a legacy same-PID lock without a process start marker", () => {
+    const dataDir = makeTempDir();
+    const lockPath = path.join(dataDir, "agent.sqlite.lock");
+    try {
+      fs.writeFileSync(
+        lockPath,
+        JSON.stringify({
+          pid: process.pid,
+          token: randomUUID(),
+          startedAt: new Date(Date.now() - 60_000).toISOString(),
+        }),
+        "utf8",
+      );
+
+      const lock = acquireOwnerLock(lockPath);
+      lock.release();
+      expect(fs.existsSync(lockPath)).toBe(false);
+    } finally {
+      fs.rmSync(dataDir, { recursive: true, force: true });
+    }
+  });
+
+  it("blocks when the lock points at a real live foreign PID", async () => {
+    const dataDir = makeTempDir();
+    const lockPath = path.join(dataDir, "agent.sqlite.lock");
+    const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], {
+      stdio: "ignore",
+    });
+    try {
+      if (!child.pid) throw new Error("Could not spawn a child process");
+      fs.writeFileSync(
+        lockPath,
+        JSON.stringify({
+          pid: child.pid,
+          token: randomUUID(),
+          startedAt: new Date().toISOString(),
+        }),
+        "utf8",
+      );
+
+      expect(() => acquireOwnerLock(lockPath)).toThrow(OwnerLockError);
+      expect(() => acquireOwnerLock(lockPath)).toThrow(/already owned/);
+    } finally {
+      child.kill("SIGKILL");
+      if (child.exitCode === null) {
+        await new Promise<void>((resolve) => child.once("exit", () => resolve()));
+      }
+      fs.rmSync(dataDir, { recursive: true, force: true });
+    }
+  });
+
+  it("acquires and releases a lock normally", () => {
+    const dataDir = makeTempDir();
+    const lockPath = path.join(dataDir, "agent.sqlite.lock");
+    try {
+      const first = acquireOwnerLock(lockPath);
+      expect(() => acquireOwnerLock(lockPath)).toThrow(/already owned/);
+      first.release();
+      expect(fs.existsSync(lockPath)).toBe(false);
+
+      const second = acquireOwnerLock(lockPath);
+      second.release();
+      expect(fs.existsSync(lockPath)).toBe(false);
+    } finally {
       fs.rmSync(dataDir, { recursive: true, force: true });
     }
   });

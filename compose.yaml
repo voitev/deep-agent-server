@@ -1,0 +1,32 @@
+services:
+  agent:
+    build: .
+    image: ai-file-agent:local
+    ports:
+      - "127.0.0.1:2024:2024"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    env_file:
+      - .env.docker
+    # Explicitly override anything in .env.docker for container-critical values.
+    environment:
+      AGENT_HOST: 0.0.0.0
+      AGENT_PORT: 2024
+      AGENT_DATA_DIR: /data
+      NODE_ENV: production
+    volumes:
+      - agent-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    mem_limit: 2g
+    restart: unless-stopped
+    user: "1000:1000"
+
+volumes:
+  agent-data:

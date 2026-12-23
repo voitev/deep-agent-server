@@ -17,7 +17,17 @@ interface LockFile {
   pid: number;
   token: string;
   startedAt: string;
+  /** Process start timestamp in ms; absent in lock files written before this field existed. */
+  processStartedAtMs?: number;
 }
+
+// Stable approximation of this process's start time on the host clock.
+const PROCESS_STARTED_AT_MS = Date.now() - Math.round(process.uptime() * 1000);
+
+// Tokens of lock files currently held by this process. Used to tell a live
+// in-process owner apart from a stale lock left by a previous incarnation
+// that reused the same PID (e.g. PID 1 after a container restart).
+const activeTokens = new Set<string>();
 
 function isProcessAlive(pid: number): boolean {
   if (!Number.isInteger(pid) || pid <= 0) return false;
@@ -37,12 +47,36 @@ function readLock(lockPath: string): LockFile | undefined {
       typeof parsed.token === "string" &&
       typeof parsed.startedAt === "string"
     ) {
-      return { pid: parsed.pid, token: parsed.token, startedAt: parsed.startedAt };
+      return {
+        pid: parsed.pid,
+        token: parsed.token,
+        startedAt: parsed.startedAt,
+        ...(typeof parsed.processStartedAtMs === "number"
+          ? { processStartedAtMs: parsed.processStartedAtMs }
+          : {}),
+      };
     }
   } catch {
     // Invalid or partial lock files are treated as stale.
   }
   return undefined;
+}
+
+function isOwnedByLiveProcess(existing: LockFile): boolean {
+  if (existing.pid !== process.pid) {
+    return isProcessAlive(existing.pid);
+  }
+
+  if (
+    existing.processStartedAtMs !== undefined &&
+    existing.processStartedAtMs !== PROCESS_STARTED_AT_MS
+  ) {
+    return false;
+  }
+
+  // A lock written by this process incarnation is live only while its owner
+  // still holds the token in memory.
+  return activeTokens.has(existing.token);
 }
 
 /**
@@ -57,6 +91,7 @@ export function acquireOwnerLock(lockPath: string): OwnerLock {
     pid: process.pid,
     token,
     startedAt: new Date().toISOString(),
+    processStartedAtMs: PROCESS_STARTED_AT_MS,
   };
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -67,21 +102,26 @@ export function acquireOwnerLock(lockPath: string): OwnerLock {
       } finally {
         fs.closeSync(fd);
       }
+      activeTokens.add(token);
       return {
         release() {
-          const current = readLock(lockPath);
-          if (current?.token !== token) return;
           try {
-            fs.unlinkSync(lockPath);
-          } catch (error) {
-            if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+            const current = readLock(lockPath);
+            if (current?.token !== token) return;
+            try {
+              fs.unlinkSync(lockPath);
+            } catch (error) {
+              if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+            }
+          } finally {
+            activeTokens.delete(token);
           }
         },
       };
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
       const existing = readLock(lockPath);
-      if (existing && isProcessAlive(existing.pid)) {
+      if (existing && isOwnedByLiveProcess(existing)) {
         throw new OwnerLockError(
           `Data path is already owned by agent process ${existing.pid} (${existing.startedAt}).`,
         );

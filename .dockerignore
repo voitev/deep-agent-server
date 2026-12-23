@@ -1,0 +1,16 @@
+.env
+.env.*
+.data/
+.agent_data/
+.agent_workspace/
+.langgraph_api/
+node_modules/
+dist/
+demo-fixtures/
+plans/
+.git/
+.github/
+.opencode/
+coverage/
+*.tsbuildinfo
+*.log

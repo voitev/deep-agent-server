@@ -225,27 +225,53 @@ Operational limits of this MVP:
   horizontally with SQLite;
 - the endpoint has no built-in authentication. It is loopback-only by default
   and must sit behind a proxy/private network before being exposed;
-- `AGENT_DATA_DIR` should be a mounted writable path when containerized later.
-  PostgreSQL, a shared queue and Docker are deliberately not implemented yet.
+- `AGENT_DATA_DIR` must be a mounted writable path when containerized.
+  PostgreSQL and a shared queue are not implemented yet.
 
-## Container/Docker deployment (future option)
+## Container/Docker deployment
 
-Docker is **not implemented**: no Dockerfile, `.dockerignore`, compose file or
-published image exists in this repository. The agent is already a self-contained
-unit with its own lockfile, build and start commands, so packaging can be added
-later without changing the graph, tools or web protocol.
+`Dockerfile`, `.dockerignore` and `compose.yaml` in this directory package the
+same `dist/server.js` entrypoint for Docker Desktop (Windows, Linux engine).
+The step-by-step [Docker runbook](https://github.com/voitev/ai-file-agent-starter/blob/main/docs/docker-runbook.md)
+covers setup, stopping/removing the container, and switching back to local mode.
+Build a multi-stage `node:24-bookworm-slim` image with pinned pnpm 12.23.0
+(`better-sqlite3` and `sharp` work under glibc), then run from the root
+repository or this directory:
 
-A future container will need:
+```bash
+cp .env.docker.example .env.docker   # fill in OPENROUTER_API_KEY and AGENT_FILE_SERVICE_TOKEN
+docker compose -f compose.yaml up -d --build
+docker compose -f compose.yaml logs -f
+docker compose -f compose.yaml down  # keeps the agent-data volume
+```
 
-- `AGENT_HOST=0.0.0.0` (the default `127.0.0.1` binds to loopback only);
-- a writable volume at `AGENT_DATA_DIR` or an explicit `AGENT_SQLITE_PATH` so
-  SQLite checkpoints survive container restarts;
-- secrets (`OPENROUTER_API_KEY`, `AGENT_FILE_SERVICE_TOKEN`) supplied via
-  environment variables or secrets, never baked into the image;
-- exactly one container instance per SQLite database (one owning process).
+From the starter monorepo root use `npm run docker:agent:up`,
+`npm run docker:agent:logs`, `npm run docker:agent:down`.
 
-Authentication and TLS must be provided by a reverse proxy before remote
-exposure; the agent endpoint has no built-in auth.
+Container configuration and hardening:
+
+- `env_file: .env.docker` supplies secrets (`OPENROUTER_API_KEY`,
+  `AGENT_FILE_SERVICE_TOKEN`), `AGENT_CORS_ORIGINS` (browser origins) and
+  `FETCH_FILE_ALLOWED_ORIGINS=http://host.docker.internal:3000` (match
+  `NEXT_PUBLIC_APP_ORIGIN` in the paired chat app).
+- compose `environment` forces `AGENT_HOST=0.0.0.0`, `AGENT_PORT=2024`,
+  `AGENT_DATA_DIR=/data`, `NODE_ENV=production`; the port is published only
+  on `127.0.0.1:2024`.
+- named volume `agent-data` mounts `/data` for `agent.sqlite` (and its `.lock`,
+  `-wal`/`-shm` files). `read_only: true`, `tmpfs: ["/tmp"]`,
+  `cap_drop: ["ALL"]`, `no-new-privileges:true`, `pids_limit: 256`,
+  `mem_limit: 2g`, `user: "1000:1000"`, `restart: unless-stopped`.
+- `HEALTHCHECK` calls `GET /assistants/agent` with `node -e "fetch(...)"`.
+- The owner-lock stores the process start timestamp, so a killed container's
+  stale lock is not mistaken for a live owner when PID 1 is reused.
+- If JSONL telemetry is enabled, `RUN_TELEMETRY_JSONL_PATH` must be under
+  `/data` (e.g. `/data/run-logs.jsonl`), since the root filesystem is read-only.
+
+The container isolates the process from the host; it is not a sandbox for
+model-driven tool execution. Authentication and TLS must be provided by a
+reverse proxy before remote exposure; the agent endpoint has no built-in auth.
+See [docs/agent-hosting.md](https://github.com/voitev/ai-file-agent-starter/blob/main/docs/agent-hosting.md)
+for the web-side setup and troubleshooting.
 
 Supported protocol surface used by the chat UI: assistant lookup, thread
 create/get/update state/delete/search with status and metadata filters,
