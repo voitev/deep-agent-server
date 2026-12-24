@@ -195,8 +195,8 @@ importers:
         specifier: ^1.7.5
         version: 1.8.1(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))(zod@4.6.7)
       '@langchain/langgraph-api':
-        specifier: 1.8.1
-        version: 1.8.1(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))(@langchain/langgraph-checkpoint@1.2.3(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3)))(@langchain/langgraph-sdk@1.17.0(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3)))(@langchain/langgraph@1.8.1(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))(zod@4.6.7))(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(typescript@5.9.3)(ws@8.23.3)
+        specifier: 1.10.2
+        version: 1.10.2(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))(@langchain/langgraph-checkpoint@1.2.3(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3)))(@langchain/langgraph-sdk@1.17.0(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3)))(@langchain/langgraph@1.8.1(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))(zod@4.6.7))(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(typescript@5.9.3)(ws@8.23.3)
       '@langchain/langgraph-checkpoint-sqlite':
         specifier: 1.1.1
         version: 1.1.1(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))(@langchain/langgraph-checkpoint@1.2.3(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3)))
@@ -204,8 +204,8 @@ importers:
         specifier: ^0.4.25
         version: 0.4.30(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))(ws@8.23.3)(zod@4.6.7)
       better-sqlite3:
-        specifier: 12.11.1
-        version: 12.11.1
+        specifier: 13.2.0
+        version: 13.2.0
       deepagents:
         specifier: ^1.17.0
         version: 1.17.3(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))(@langchain/langgraph-checkpoint@1.2.3(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3)))(@langchain/langgraph-sdk@1.17.0(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3)))(@langchain/langgraph@1.8.1(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))(zod@4.6.7))(@langchain/openai@1.9.0(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))(ws@8.23.3))(langchain@1.6.6(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))(langsmith@0.16.1(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))
@@ -225,8 +225,8 @@ importers:
         specifier: ^0.35.5
         version: 0.35.6(@types/node@26.6.6)
       unpdf:
-        specifier: ^2.2.3
-        version: 2.2.3
+        specifier: ^3.1.0
+        version: 3.1.0
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -671,22 +671,6 @@ packages:
       ts-node:
         optional: true
 
-  '@langchain/langgraph-api@1.8.1':
-    resolution: {integrity: sha512-44LLypMslVXyWIKQX3fasm9g01swDzb1G/Go+itOMa02KUwLH/ChrRnpwr9KTxtGhAhaK/yMqkllQHMmEeuZdA==}
-    engines: {node: ^18.19.0 || >=20.16.0}
-    peerDependencies:
-      '@langchain/core': ^1.1.48
-      '@langchain/langgraph': ^1.4.18-rc.0
-      '@langchain/langgraph-checkpoint': ^1.2.0
-      '@langchain/langgraph-sdk': ^1.12.0-rc.0
-      ts-node: ^10.9.2
-      typescript: ^5.5.4
-    peerDependenciesMeta:
-      '@langchain/langgraph-sdk':
-        optional: true
-      ts-node:
-        optional: true
-
   '@langchain/langgraph-checkpoint-sqlite@1.1.1':
     resolution: {integrity: sha512-ya2hFwmuXdpIO8qGHzWWyuamyGR+hB8cu6qb+m/+ZPxmMQfQ1mVa/8TQ6F7RCBVKxbunLqDmw1JdmXZueuvfxQ==}
     engines: {node: '>=18'}
@@ -731,11 +715,6 @@ packages:
 
   '@langchain/langgraph-ui@1.10.2':
     resolution: {integrity: sha512-KK+xQyanXZ2XWi6n7yAbiDYYOCEFjsepW3YaEZcnB33ceMAqTPXApZJjS45t5M/3dlMFS3sjXDLVNg9zgrDaOQ==}
-    engines: {node: ^18.19.0 || >=20.16.0}
-    hasBin: true
-
-  '@langchain/langgraph-ui@1.8.1':
-    resolution: {integrity: sha512-UvwG7HG014HEnOxAwmSPEmedneHDdDLrWd51PJl7ql7f1pEre8YwaacYwyt8Xekpn3hNtkflUngAfOisHDfjNQ==}
     engines: {node: ^18.19.0 || >=20.16.0}
     hasBin: true
 
@@ -1059,6 +1038,10 @@ packages:
   better-sqlite3@12.11.1:
     resolution: {integrity: sha512-dq9AtApgg5PGFtBzPFSBl3HZQjHok5gaQCM6zh2Yk0aSmDCs1CbnVI8/HgASQkNKsWFpseIO9beg5xxpYhbIfA==}
     engines: {node: 20.x || 22.x || 23.x || 24.x || 25.x || 26.x}
+
+  better-sqlite3@13.2.0:
+    resolution: {integrity: sha512-Z8Q/9x/uNyKxA1v4FNodyItRVRw1TeKBrmj32JhxhR0ceNcBY+wMobt/Bv7M7TzwPAXjnZRtNaEsATnUZSKWZQ==}
+    engines: {node: '>=22'}
 
   bindings@1.5.0:
     resolution: {integrity: sha512-p2q/t/mhvuOj/UeLlV6566GD/guowlr0hHxClI0W9m7MWYkL1F0hLo+0Aexs9HSPCtR1SXQ0TD3MMKrXZajbiQ==}
@@ -1630,6 +1613,10 @@ packages:
     resolution: {integrity: sha512-J2lVAHTQ8v1J7hl2k1eX70d/Fm+HE1EyUes2dOew59JgBlAW6NB7DABI8kdrgRPehhepJd18p1ivekA8BF7AOg==}
     engines: {node: '>=10'}
 
+  node-addon-api@8.9.2:
+    resolution: {integrity: sha512-VijLXbi3UACN69I0JVXJsX4tjACjNoQDgv2gTF6sx2wWEi8tkSg2eX8p5gSIFi8z2+DL3oHmY6OyKce38SDolg==}
+    engines: {node: ^18 || ^20 || >= 21}
+
   node-releases@2.0.69:
     resolution: {integrity: sha512-d5F42lBs2joQkGNrIMVwWvM9wfSqvU/a3Lg+1GJMbNhflgOE6riYjwjkfCyNzNpvblWPeLIUn5Z78Rx6mAGXBg==}
     engines: {node: '>=18'}
@@ -1982,8 +1969,8 @@ packages:
     resolution: {integrity: sha512-+QBBXBCvifc56fsbuxZQ6Sic3wqqc3WWaqxs58gvJrcOuN83HGTCwz3oS5phzU9LthRNE9VrJCFCLUgHeeFnfA==}
     engines: {node: '>=18'}
 
-  unpdf@2.2.3:
-    resolution: {integrity: sha512-fDdQW4Wh+fYow4W0/Cid+Hh4ql1hw3RxhpwXCVHrDzwOpcptqww5QejjssClz7l/srO1S8ObdYswXQbtg+bjbg==}
+  unpdf@3.1.0:
+    resolution: {integrity: sha512-QR8UEfSvfKoj6dJ94p9Ao91ozcyGQlUHwYs3/ev0fYXW++WMBo7KFQYQ9VAvnDzbx+WHeaf/ZsacUaUqnWfhYg==}
     peerDependencies:
       '@napi-rs/canvas': ^0.1.69 || ^1.0.0
       pdfjs-dist: '*'
@@ -2444,46 +2431,6 @@ snapshots:
       dotenv: 16.6.1
       exit-hook: 4.0.0
       hono: 4.13.16
-      langsmith: 0.11.8(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3)
-      open: 10.2.0
-      semver: 7.8.6
-      stacktrace-parser: 0.1.11
-      superjson: 2.2.7
-      tsx: 4.23.16
-      typescript: 5.9.3
-      winston: 3.19.0
-      winston-console-format: 1.0.8
-      zod: 4.6.7
-    optionalDependencies:
-      '@langchain/langgraph-sdk': 1.17.0(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))
-    transitivePeerDependencies:
-      - '@opentelemetry/api'
-      - '@opentelemetry/exporter-trace-otlp-proto'
-      - '@opentelemetry/sdk-trace-base'
-      - babel-plugin-macros
-      - bufferutil
-      - openai
-      - supports-color
-      - utf-8-validate
-      - ws
-
-  '@langchain/langgraph-api@1.8.1(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))(@langchain/langgraph-checkpoint@1.2.3(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3)))(@langchain/langgraph-sdk@1.17.0(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3)))(@langchain/langgraph@1.8.1(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))(zod@4.6.7))(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(typescript@5.9.3)(ws@8.23.3)':
-    dependencies:
-      '@babel/code-frame': 7.29.20
-      '@hono/node-server': 2.1.8(hono@4.13.16)
-      '@hono/node-ws': 1.3.2(@hono/node-server@2.1.8(hono@4.13.16))(hono@4.13.16)
-      '@hono/zod-validator': 0.7.6(hono@4.13.16)(zod@4.6.7)
-      '@langchain/core': 1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3)
-      '@langchain/langgraph': 1.8.1(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))(zod@4.6.7)
-      '@langchain/langgraph-checkpoint': 1.2.3(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))
-      '@langchain/langgraph-ui': 1.8.1
-      '@langchain/protocol': 0.0.21
-      '@types/json-schema': 7.0.15
-      '@typescript/vfs': 1.6.6(typescript@5.9.3)
-      dedent: 1.7.2
-      dotenv: 16.6.1
-      exit-hook: 4.0.0
-      hono: 4.13.16
       langsmith: 0.16.1(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3)
       open: 10.2.0
       semver: 7.8.6
@@ -2546,6 +2493,7 @@ snapshots:
       - '@langchain/langgraph'
       - '@langchain/langgraph-checkpoint'
       - '@langchain/langgraph-sdk'
+      - '@modelcontextprotocol/sdk'
       - '@opentelemetry/api'
       - '@opentelemetry/exporter-trace-otlp-proto'
       - '@opentelemetry/sdk-trace-base'
@@ -2575,14 +2523,6 @@ snapshots:
       p-retry: 7.1.1
 
   '@langchain/langgraph-ui@1.10.2':
-    dependencies:
-      '@commander-js/extra-typings': 13.1.0(commander@13.1.0)
-      commander: 13.1.0
-      esbuild: 0.28.2
-      esbuild-plugin-tailwindcss: 2.2.0
-      zod: 4.6.7
-
-  '@langchain/langgraph-ui@1.8.1':
     dependencies:
       '@commander-js/extra-typings': 13.1.0(commander@13.1.0)
       commander: 13.1.0
@@ -2848,6 +2788,10 @@ snapshots:
     dependencies:
       bindings: 1.5.0
       prebuild-install: 7.1.3
+
+  better-sqlite3@13.2.0:
+    dependencies:
+      node-addon-api: 8.9.2
 
   bindings@1.5.0:
     dependencies:
@@ -3350,6 +3294,8 @@ snapshots:
     dependencies:
       semver: 7.8.6
 
+  node-addon-api@8.9.2: {}
+
   node-releases@2.0.69: {}
 
   npm-run-path@6.0.0:
@@ -3699,7 +3645,7 @@ snapshots:
 
   unicorn-magic@0.3.0: {}
 
-  unpdf@2.2.3: {}
+  unpdf@3.1.0: {}
 
   update-browserslist-db@1.4.0(browserslist@4.29.6):
     dependencies:
