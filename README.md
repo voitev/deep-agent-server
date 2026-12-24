@@ -22,6 +22,15 @@ sequentially.
 | -------- | -------------- | ---------------------------------------------------------------------------------- |
 | `agent`  | `src/agent.ts` | General-purpose chat agent with image, audio, PDF, DOCX and text attachment tools. |
 
+## Building your own agent
+
+This backend is a reusable starter host: the full `deepagents` API is available
+in `src/agent.ts` on top of shared model profiles, run telemetry, attachment
+tools, SQLite hosting and Docker packaging. To customize the prompt, tools,
+middleware, subagents, backend or HITL — or to start a new agent — follow
+[Authoring your own agent](https://github.com/voitev/ai-file-agent-starter/blob/main/docs/agent-authoring.md)
+(source: `docs/agent-authoring.md` in the starter monorepo).
+
 ## Attachments
 
 The paired chat UI ([`voitev/deep-agents-ui`](https://github.com/voitev/deep-agents-ui),
